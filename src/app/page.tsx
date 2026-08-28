@@ -1,69 +1,143 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { Target, Briefcase, CheckCircle2, AlertCircle, Users } from 'lucide-react';
+import { clsx } from 'clsx';
+import { useGoals, useProjects, useTasks, useUsers } from '@/lib/hooks';
+import { useAuth } from '@/context/AuthContext';
+
+const StatusIndicator = ({ status }: { status: string }) => {
+  if (status === 'green') return <div className="w-3 h-3 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>;
+  if (status === 'yellow') return <div className="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.5)]"></div>;
+  return <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"></div>;
+};
+
+export default function CommandCenter() {
+  const { user } = useAuth();
+  const { goals } = useGoals();
+  const { projects } = useProjects();
+  const { tasks } = useTasks();
+  const { users } = useUsers();
+
+  const completedTasks = tasks.filter(t => t.status === 'Done').length;
+  const taskProgress = tasks.length > 0 ? Math.round((completedTasks / tasks.length) * 100) : 0;
+  const blockedTasks = tasks.filter(t => t.status === 'Blocked').length;
+  const atRiskProjects = projects.filter(p => p.status === 'red' || p.status === 'yellow').length;
+  const totalAtRisk = blockedTasks + atRiskProjects;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="space-y-8 pb-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      
+      {/* Header & Vision */}
+      <div className="glass-card p-8">
+        <h1 className="text-3xl font-bold text-slate-900 mb-2">أهلاً، {user?.displayName?.split(' ')[0] || 'أيها القائد'}!</h1>
+        <p className="text-slate-500 mb-6">Overview of IEEE Qassim Founding Board progress.</p>
+        
+        <div className="bg-blue-50/50 border border-blue-100 p-5 rounded-xl">
+          <p className="text-xs font-bold text-[#00629B] tracking-wider mb-2 uppercase">Our Vision</p>
+          <p className="text-lg text-slate-700 leading-relaxed font-medium" dir="rtl">
+            بناء مجتمع هندسي طلابي قوي يقوده الطلاب، يطوّر مهاراتهم، يربطهم بالفرص، ويصنع أثرًا حقيقيًا.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Left Column: Goals & Projects */}
+        <div className="lg:col-span-2 space-y-8">
+          
+          {/* Current Status Stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="glass-card p-5 flex flex-col justify-center">
+              <div className="flex items-center gap-2 text-slate-500 mb-2">
+                <Target className="w-4 h-4" />
+                <span className="text-sm font-medium">Goals</span>
+              </div>
+              <div className="text-3xl font-bold text-slate-900">{goals.length}</div>
+            </div>
+            
+            <div className="glass-card p-5 flex flex-col justify-center">
+              <div className="flex items-center gap-2 text-slate-500 mb-2">
+                <Briefcase className="w-4 h-4" />
+                <span className="text-sm font-medium">Projects</span>
+              </div>
+              <div className="text-3xl font-bold text-slate-900">{projects.length}</div>
+            </div>
+            
+            <div className="glass-card p-5 flex flex-col justify-center">
+              <div className="flex items-center gap-2 text-slate-500 mb-2">
+                <CheckCircle2 className="w-4 h-4" />
+                <span className="text-sm font-medium">Tasks</span>
+              </div>
+              <div className="text-3xl font-bold text-slate-900">{taskProgress}%</div>
+            </div>
+            
+            <div className="glass-card p-5 flex flex-col justify-center bg-red-50/30 border-red-100">
+              <div className="flex items-center gap-2 text-red-500 mb-2">
+                <AlertCircle className="w-4 h-4" />
+                <span className="text-sm font-medium">At Risk</span>
+              </div>
+              <div className="text-3xl font-bold text-red-600">{totalAtRisk}</div>
+            </div>
+          </div>
+
+          {/* This Quarter Goals */}
+          <div className="glass-card p-6">
+            <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+              <Target className="w-5 h-5 text-[#00629B]" />
+              This Quarter
+            </h2>
+            <div className="space-y-3">
+              {goals.map((goal, index) => (
+                <div key={goal.id} className="flex gap-4 p-4 rounded-xl border border-slate-100 bg-white/50 hover:bg-white transition-colors">
+                  <div className="text-2xl font-bold text-slate-200">{(index + 1).toString().padStart(2, '0')}</div>
+                  <div>
+                    <h3 className="font-semibold text-slate-800">{goal.title}</h3>
+                    <p className="text-sm text-slate-500 mt-1" dir="rtl">{goal.why}</p>
+                  </div>
+                </div>
+              ))}
+              {goals.length === 0 && (
+                <div className="text-center text-slate-500 py-4" dir="rtl">
+                  لا يوجد أهداف حالياً. ابدأ بإضافة هدف!
+                </div>
+              )}
+            </div>
+          </div>
+
         </div>
-      </main>
+
+        {/* Right Column: Team Pulse */}
+        <div className="space-y-8">
+          <div className="glass-card p-6">
+            <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#00629B]" />
+              Team Pulse
+            </h2>
+            
+            <div className="space-y-3">
+              {users.map((member) => (
+                <div key={member.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 transition-colors">
+                  <div>
+                    <p className="font-semibold text-sm text-slate-800">{member.name}</p>
+                    <p className="text-xs text-slate-500">{member.position} · {member.focus || member.area}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusIndicator status={member.status || 'green'} />
+                  </div>
+                </div>
+              ))}
+              {users.length === 0 && (
+                <div className="text-center text-slate-400 text-xs py-4" dir="rtl">جاري تحميل الفريق...</div>
+              )}
+            </div>
+            
+            <div className="mt-6 pt-4 border-t border-slate-100 flex gap-4 text-xs text-slate-500 justify-center">
+              <div className="flex items-center gap-1"><StatusIndicator status="green" /> On Track</div>
+              <div className="flex items-center gap-1"><StatusIndicator status="yellow" /> Attention</div>
+              <div className="flex items-center gap-1"><StatusIndicator status="red" /> Help</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
