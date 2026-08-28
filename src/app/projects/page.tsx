@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Briefcase, Plus, Calendar } from 'lucide-react';
+import { Briefcase, Plus, Calendar, Edit, Trash2 } from 'lucide-react';
 import { useProjects } from '@/lib/hooks';
-import { AddProjectModal } from '@/components/Modals';
+import { AddProjectModal, ConfirmDeleteModal } from '@/components/Modals';
 import { useAuth } from '@/context/AuthContext';
+import Link from 'next/link';
 
 const StatusIndicator = ({ status }: { status: string }) => {
   if (status === 'green') return <div className="w-3 h-3 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>;
@@ -13,9 +14,12 @@ const StatusIndicator = ({ status }: { status: string }) => {
 };
 
 export default function ProjectsPage() {
-  const { projects, addProject } = useProjects();
+  const { projects, addProject, updateProject, deleteProject } = useProjects();
   const { user } = useAuth();
+  
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<any>(null);
+  const [deletingProject, setDeletingProject] = useState<any>(null);
 
   const handleAddProject = async (data: any) => {
     await addProject({
@@ -25,35 +29,73 @@ export default function ProjectsPage() {
     });
   };
 
+  const handleEditProject = async (data: any) => {
+    if (editingProject) {
+      await updateProject(editingProject.id, data);
+      setEditingProject(null);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (deletingProject) {
+      await deleteProject(deletingProject.id);
+      setDeletingProject(null);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="text-start">
           <h1 className="text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
             <Briefcase className="w-8 h-8 text-[#00629B]" />
             Projects
           </h1>
           <p className="text-slate-500" dir="rtl">الأشياء الكبيرة التي تحتاج لأكثر من مهمة أو أكثر من أسبوع لإنجازها.</p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 bg-[#00629B] text-white px-4 py-2.5 rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
-          <Plus className="w-4 h-4" />
-          New Project
-        </button>
+        {projects.length > 0 && (
+          <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
+            <Plus className="w-4 h-4" />
+            New Project
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {projects.map((project) => (
-          <div key={project.id} className="glass-card p-6 flex flex-col hover:border-[#00629B]/30 hover:shadow-md transition-all group">
+          <div key={project.id} className="glass-card p-6 flex flex-col hover:border-[#00629B]/30 hover:shadow-md transition-all group relative">
+            <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white/80 backdrop-blur-sm p-1 rounded-lg border border-slate-100 shadow-sm z-10">
+              <button onClick={() => setEditingProject(project)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-100 rounded-md transition-colors">
+                <Edit className="w-4 h-4" />
+              </button>
+              <button onClick={() => setDeletingProject(project)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-slate-100 rounded-md transition-colors">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+
             <div className="flex justify-between items-start mb-4">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#00629B]">
-                {project.goalId}
-              </span>
+              <div className="flex gap-2 flex-wrap">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#00629B]">
+                  {project.goalId}
+                </span>
+                {project.category && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-50 text-purple-700">
+                    {project.category}
+                  </span>
+                )}
+              </div>
               <StatusIndicator status={project.status} />
             </div>
             
-            <h3 className="text-lg font-bold text-slate-900 mb-2 group-hover:text-[#00629B] transition-colors">
-              {project.title}
-            </h3>
+            <Link href={`/projects/${project.id}`}>
+              <h3 className="text-lg font-bold text-slate-900 mb-2 group-hover:text-[#00629B] transition-colors line-clamp-2">
+                {project.title}
+              </h3>
+            </Link>
+
+            {project.description && (
+              <p className="text-sm text-slate-500 line-clamp-2 mb-4" dir="rtl">{project.description}</p>
+            )}
             
             <div className="mt-auto space-y-4 pt-4">
               <div className="flex items-center justify-between text-sm">
@@ -93,7 +135,7 @@ export default function ProjectsPage() {
             <Briefcase className="w-16 h-16 text-slate-200 mb-4" />
             <h3 className="text-xl font-bold text-slate-700 mb-2">لا توجد مشاريع حالياً</h3>
             <p className="text-slate-500 mb-4" dir="rtl">ابدأ بالتخطيط وإضافة مشاريع تخدم أهداف الفريق.</p>
-            <button onClick={() => setIsModalOpen(true)} className="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-bold hover:bg-slate-200 transition-colors text-sm">
+            <button onClick={() => setIsModalOpen(true)} className="bg-slate-100 text-slate-700 px-6 py-2 min-h-[44px] rounded-lg font-bold hover:bg-slate-200 transition-colors text-sm">
               إضافة مشروع جديد
             </button>
           </div>
@@ -101,6 +143,24 @@ export default function ProjectsPage() {
       </div>
 
       <AddProjectModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSubmit={handleAddProject} />
+      
+      {editingProject && (
+        <AddProjectModal
+          isOpen={!!editingProject}
+          onClose={() => setEditingProject(null)}
+          onSubmit={handleEditProject}
+          initialData={editingProject}
+        />
+      )}
+
+      {deletingProject && (
+        <ConfirmDeleteModal
+          isOpen={!!deletingProject}
+          onClose={() => setDeletingProject(null)}
+          onConfirm={handleDeleteConfirm}
+          itemName={deletingProject.title}
+        />
+      )}
     </div>
   );
 }

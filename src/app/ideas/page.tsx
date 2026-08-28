@@ -3,14 +3,19 @@
 import { useState } from 'react';
 import { useIdeas } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
-import { Lightbulb, Plus, ThumbsUp, X, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
-import { AddIdeaModal } from '@/components/Modals';
+import { Lightbulb, Plus, ThumbsUp, X, AlertCircle, CheckCircle2, Clock, Edit, Trash2 } from 'lucide-react';
+import { AddIdeaModal, ConfirmDeleteModal } from '@/components/Modals';
+import toast from 'react-hot-toast';
 
 export default function IdeasPage() {
-  const { ideas, addIdea, toggleUpvoteIdea, updateIdeaStatus } = useIdeas();
+  const { ideas, addIdea, toggleUpvoteIdea, updateIdeaStatus, updateIdea, deleteIdea } = useIdeas();
   const { user } = useAuth();
+  
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filter, setFilter] = useState('All');
+  
+  const [editingIdea, setEditingIdea] = useState<any>(null);
+  const [deletingIdea, setDeletingIdea] = useState<any>(null);
 
   const isAdmin = user?.email === 'ebaderabdul@gmail.com';
 
@@ -31,6 +36,30 @@ export default function IdeasPage() {
     await toggleUpvoteIdea(ideaId, upvotes, user.email);
   };
 
+  const handleAddIdea = async (data: any) => {
+    await addIdea({
+      title: data.title,
+      description: data.description,
+      category: data.category,
+      createdByEmail: user?.email || '',
+      createdByName: user?.displayName || 'Unknown',
+    });
+  };
+
+  const handleEditIdea = async (data: any) => {
+    if (editingIdea) {
+      await updateIdea(editingIdea.id, data);
+      setEditingIdea(null);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (deletingIdea) {
+      await deleteIdea(deletingIdea.id);
+      setDeletingIdea(null);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500" dir="rtl">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -41,13 +70,15 @@ export default function IdeasPage() {
           </h1>
           <p className="text-slate-500">مساحة حرة لطرح وتصويت ومناقشة الأفكار الجديدة.</p>
         </div>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="bg-[#00629B] text-white px-6 py-3 rounded-xl font-bold hover:bg-[#005180] transition-colors shadow-sm flex items-center justify-center gap-2"
-        >
-          <Plus className="w-5 h-5" />
-          طرح فكرة
-        </button>
+        {ideas.length > 0 && (
+          <button 
+            onClick={() => setIsModalOpen(true)}
+            className="bg-[#00629B] text-white px-6 py-2 min-h-[44px] rounded-xl font-bold hover:bg-[#005180] transition-colors shadow-sm flex items-center justify-center gap-2"
+          >
+            <Plus className="w-5 h-5" />
+            طرح فكرة
+          </button>
+        )}
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
@@ -70,7 +101,15 @@ export default function IdeasPage() {
         <div className="glass-card p-12 text-center flex flex-col items-center justify-center">
           <Lightbulb className="w-16 h-16 text-slate-300 mb-4" />
           <h3 className="text-xl font-bold text-slate-700 mb-2">لا توجد أفكار حالياً</h3>
-          <p className="text-slate-500">كن أول من يطرح فكرة إبداعية تفيد الفريق والمجتمع!</p>
+          <p className="text-slate-500 mb-6">كن أول من يطرح فكرة إبداعية تفيد الفريق والمجتمع!</p>
+          {ideas.length === 0 && (
+            <button 
+              onClick={() => setIsModalOpen(true)}
+              className="bg-slate-100 text-slate-700 px-6 py-2 min-h-[44px] rounded-lg font-bold hover:bg-slate-200 transition-colors text-sm"
+            >
+              طرح أول فكرة
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -79,13 +118,22 @@ export default function IdeasPage() {
             const StatusIcon = getStatusConfig(idea.status).icon;
             
             return (
-              <div key={idea.id} className="glass-card p-6 flex flex-col hover:shadow-lg transition-shadow">
-                <div className="flex justify-between items-start mb-4 gap-4">
+              <div key={idea.id} className="glass-card p-6 flex flex-col hover:shadow-lg transition-shadow relative group">
+                <div className="absolute top-4 left-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white/80 backdrop-blur-sm p-1 rounded-lg border border-slate-100 shadow-sm z-10">
+                  <button onClick={() => setEditingIdea(idea)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-100 rounded-md transition-colors">
+                    <Edit className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => setDeletingIdea(idea)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-slate-100 rounded-md transition-colors">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex justify-between items-start mb-4 gap-4 pl-16">
                   <div>
                     <h3 className="text-xl font-bold text-slate-900 mb-1">{idea.title}</h3>
                     <p className="text-sm text-[#00629B] font-medium">{idea.category}</p>
                   </div>
-                  <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${getStatusConfig(idea.status).bg} ${getStatusConfig(idea.status).color}`}>
+                  <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${getStatusConfig(idea.status).bg} ${getStatusConfig(idea.status).color}`}>
                     <StatusIcon className="w-3 h-3" />
                     {idea.status === 'New' ? 'جديدة' : idea.status === 'Under Review' ? 'قيد المراجعة' : idea.status === 'Approved' ? 'مقبولة' : 'مرفوضة'}
                   </div>
@@ -121,7 +169,7 @@ export default function IdeasPage() {
                     )}
                     <button 
                       onClick={() => handleUpvote(idea.id, idea.upvotes)}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${
+                      className={`flex items-center gap-2 px-3 py-1.5 min-h-[44px] min-w-[44px] justify-center rounded-lg transition-colors ${
                         hasUpvoted 
                           ? 'bg-blue-50 text-[#00629B] font-bold' 
                           : 'text-slate-500 hover:bg-slate-50 font-medium'
@@ -141,16 +189,26 @@ export default function IdeasPage() {
       <AddIdeaModal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
-        onSubmit={async (data) => {
-          await addIdea({
-            title: data.title,
-            description: data.description,
-            category: data.category,
-            createdByEmail: user?.email || '',
-            createdByName: user?.displayName || 'Unknown',
-          });
-        }} 
+        onSubmit={handleAddIdea} 
       />
+
+      {editingIdea && (
+        <AddIdeaModal
+          isOpen={!!editingIdea}
+          onClose={() => setEditingIdea(null)}
+          onSubmit={handleEditIdea}
+          initialData={editingIdea}
+        />
+      )}
+
+      {deletingIdea && (
+        <ConfirmDeleteModal
+          isOpen={!!deletingIdea}
+          onClose={() => setDeletingIdea(null)}
+          onConfirm={handleDeleteConfirm}
+          itemName={deletingIdea.title}
+        />
+      )}
     </div>
   );
 }

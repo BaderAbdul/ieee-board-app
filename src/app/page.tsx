@@ -29,7 +29,9 @@ export default function CommandCenter() {
       
       {/* Header & Vision */}
       <div className="glass-card p-8">
-        <h1 className="text-3xl font-bold text-slate-900 mb-2">أهلاً، {user?.displayName?.split(' ')[0] || 'أيها القائد'}!</h1>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2">
+          أهلاً، <span dir="ltr">{user?.displayName?.split(' ')[0] || 'أيها القائد'}</span>!
+        </h1>
         <p className="text-slate-500 mb-6">Overview of IEEE Qassim Founding Board progress.</p>
         
         <div className="bg-blue-50/50 border border-blue-100 p-5 rounded-xl">
@@ -70,12 +72,23 @@ export default function CommandCenter() {
               <div className="text-3xl font-bold text-slate-900">{taskProgress}%</div>
             </div>
             
-            <div className="glass-card p-5 flex flex-col justify-center bg-red-50/30 border-red-100">
-              <div className="flex items-center gap-2 text-red-500 mb-2">
+            <div className={clsx(
+              "glass-card p-5 flex flex-col justify-center border",
+              totalAtRisk > 0 ? "bg-red-50/30 border-red-100" : "bg-emerald-50/30 border-emerald-100"
+            )}>
+              <div className={clsx(
+                "flex items-center gap-2 mb-2 text-sm font-medium",
+                totalAtRisk > 0 ? "text-red-500" : "text-emerald-500"
+              )}>
                 <AlertCircle className="w-4 h-4" />
-                <span className="text-sm font-medium">At Risk</span>
+                <span>At Risk</span>
               </div>
-              <div className="text-3xl font-bold text-red-600">{totalAtRisk}</div>
+              <div className={clsx(
+                "text-3xl font-bold",
+                totalAtRisk > 0 ? "text-red-600" : "text-emerald-600"
+              )}>
+                {totalAtRisk}
+              </div>
             </div>
           </div>
 

@@ -10,7 +10,7 @@ import {
   Users, 
   MessageSquare,
   Shield,
-  LogOut,
+  UserCircle,
   Lightbulb
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -93,8 +93,8 @@ export function Sidebar() {
         </nav>
 
         <div className="p-4 border-t border-slate-200/50">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-3 px-3 py-2">
+          <Link href="/profile" className="flex flex-col gap-2 hover:bg-slate-50 p-2 rounded-xl transition-colors">
+            <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                 {user?.photoURL ? (
                   <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />
@@ -104,22 +104,15 @@ export function Sidebar() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-slate-900 truncate">{user?.displayName || 'User'}</p>
-                <p className="text-xs text-slate-500 truncate">{profile?.position || 'Loading...'}</p>
+                <p className="text-xs text-slate-500 truncate">{profile?.position || 'View Profile'}</p>
               </div>
             </div>
-            <button 
-              onClick={logout}
-              className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              تسجيل الخروج
-            </button>
-          </div>
+          </Link>
         </div>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-slate-200 z-50 flex items-center justify-around px-2 py-3 shadow-lg">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-slate-200 z-50 flex items-center justify-around px-2 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg">
         {navItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
           return (
@@ -127,7 +120,7 @@ export function Sidebar() {
               key={item.name}
               href={item.href}
               className={clsx(
-                'flex flex-col items-center justify-center gap-1 p-1 rounded-xl transition-colors',
+                'flex flex-col items-center justify-center gap-1 p-2 min-h-[44px] min-w-[44px] rounded-xl transition-colors',
                 isActive ? 'text-[#00629B]' : 'text-slate-400'
               )}
             >
@@ -136,11 +129,21 @@ export function Sidebar() {
             </Link>
           );
         })}
+        <Link
+          href="/profile"
+          className={clsx(
+            'flex flex-col items-center justify-center gap-1 p-2 min-h-[44px] min-w-[44px] rounded-xl transition-colors',
+            pathname === '/profile' ? 'text-[#00629B]' : 'text-slate-400'
+          )}
+        >
+          <UserCircle className={clsx('w-6 h-6', pathname === '/profile' && 'fill-blue-50')} />
+          <span className="text-[10px] font-bold">Profile</span>
+        </Link>
         {isAdmin && (
           <Link
             href="/admin"
             className={clsx(
-              'flex flex-col items-center justify-center gap-1 p-1 rounded-xl transition-colors',
+              'flex flex-col items-center justify-center gap-1 p-2 min-h-[44px] min-w-[44px] rounded-xl transition-colors',
               pathname.startsWith('/admin') ? 'text-red-600' : 'text-slate-400'
             )}
           >

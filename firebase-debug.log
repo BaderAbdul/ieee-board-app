@@ -1,0 +1,81 @@
+[debug] [2026-08-28T16:20:42.343Z] ----------------------------------------------------------------------
+[debug] [2026-08-28T16:20:42.345Z] Command:       /home/bader/.nvm/versions/node/v24.18.0/bin/node /home/bader/.npm/_npx/7750544ccf494d8b/node_modules/.bin/firebase deploy --only hosting:ieeequ
+[debug] [2026-08-28T16:20:42.346Z] CLI Version:   15.28.2
+[debug] [2026-08-28T16:20:42.346Z] Platform:      linux
+[debug] [2026-08-28T16:20:42.346Z] Node Version:  v24.18.0
+[debug] [2026-08-28T16:20:42.346Z] Detected Agent: unknown
+[debug] [2026-08-28T16:20:42.346Z] Time:          Fri Aug 28 2026 19:20:42 GMT+0300 (Arabian Standard Time)
+[debug] [2026-08-28T16:20:42.346Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-08-28T16:20:43.385Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-08-28T16:20:43.386Z] > authorizing via signed-in user (ebaderabdul@gmail.com)
+[debug] [2026-08-28T16:20:43.386Z] [iam] checking project ieee-managment-q for permissions ["firebase.projects.get","firebasehosting.sites.update"]
+[debug] [2026-08-28T16:20:43.399Z] Checked if tokens are valid: false, expires at: 1787917711899
+[debug] [2026-08-28T16:20:43.399Z] Checked if tokens are valid: false, expires at: 1787917711899
+[debug] [2026-08-28T16:20:43.400Z] > refreshing access token with scopes: []
+[debug] [2026-08-28T16:20:43.402Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-08-28T16:20:43.402Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-08-28T16:20:44.221Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-08-28T16:20:44.221Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-08-28T16:20:44.226Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions [none]
+[debug] [2026-08-28T16:20:44.226Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions  x-goog-user-project=ieee-managment-q
+[debug] [2026-08-28T16:20:44.226Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-08-28T16:20:51.625Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions 200
+[debug] [2026-08-28T16:20:51.625Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-08-28T16:20:51.626Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:20:51.626Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:20:51.626Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/ieee-managment-q [none]
+[debug] [2026-08-28T16:20:53.474Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/ieee-managment-q 200
+[debug] [2026-08-28T16:20:53.475Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/ieee-managment-q {"projectId":"ieee-managment-q","projectNumber":"275633921390","displayName":"IEEE MANAGMENT Q","name":"projects/ieee-managment-q","resources":{"hostingSite":"ieee-managment-q"},"state":"ACTIVE","labels":{"firebase":"enabled"},"etag":"1_48755623-3278-404d-ba68-e26fb9634f92"}
+[info] 
+[info] === Deploying to 'ieee-managment-q'...
+[info] 
+[info] i  deploying hosting 
+[debug] [2026-08-28T16:20:53.478Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:20:53.479Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:20:53.479Z] >>> [apiv2][query] GET https://firebasehosting.googleapis.com/v1beta1/projects/ieee-managment-q/sites/ieeequ [none]
+[debug] [2026-08-28T16:25:57.234Z] *** [apiv2] error from fetch(https://firebasehosting.googleapis.com/v1beta1/projects/ieee-managment-q/sites/ieeequ, {"headers":{},"method":"GET"}): HeadersTimeoutError: Headers Timeout Error
+[debug] [2026-08-28T16:26:02.239Z] Error: Timed out.
+    at Timeout._onTimeout (/home/bader/.npm/_npx/7750544ccf494d8b/node_modules/firebase-tools/lib/utils.js:296:49)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:7)
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-08-28T16:32:37.800Z] ----------------------------------------------------------------------
+[debug] [2026-08-28T16:32:37.802Z] Command:       /home/bader/.nvm/versions/node/v24.18.0/bin/node /home/bader/.npm/_npx/7750544ccf494d8b/node_modules/.bin/firebase deploy --only hosting:ieeequ
+[debug] [2026-08-28T16:32:37.802Z] CLI Version:   15.28.2
+[debug] [2026-08-28T16:32:37.802Z] Platform:      linux
+[debug] [2026-08-28T16:32:37.802Z] Node Version:  v24.18.0
+[debug] [2026-08-28T16:32:37.802Z] Detected Agent: unknown
+[debug] [2026-08-28T16:32:37.803Z] Time:          Fri Aug 28 2026 19:32:37 GMT+0300 (Arabian Standard Time)
+[debug] [2026-08-28T16:32:37.803Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-08-28T16:32:38.785Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-08-28T16:32:38.785Z] > authorizing via signed-in user (ebaderabdul@gmail.com)
+[debug] [2026-08-28T16:32:38.785Z] [iam] checking project ieee-managment-q for permissions ["firebase.projects.get","firebasehosting.sites.update"]
+[debug] [2026-08-28T16:32:38.800Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:32:38.800Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:32:38.801Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions [none]
+[debug] [2026-08-28T16:32:38.801Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions  x-goog-user-project=ieee-managment-q
+[debug] [2026-08-28T16:32:38.801Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-08-28T16:32:49.310Z] *** [apiv2] error from fetch(https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions, {"headers":{},"method":"POST","body":"{\"permissions\":[\"firebase.projects.get\",\"firebasehosting.sites.update\"]}"}): ConnectTimeoutError: Connect Timeout Error (attempted addresses: 2600:1900:4250:2::200a:443, timeout: 10000ms)
+[debug] [2026-08-28T16:32:49.311Z] [iam] error while checking permissions, command may fail: Failed to make request to https://cloudresourcemanager.googleapis.com/v1/projects/ieee-managment-q:testIamPermissions
+[debug] [2026-08-28T16:32:49.311Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:32:49.311Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:32:49.312Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/ieee-managment-q [none]
+[debug] [2026-08-28T16:32:59.804Z] *** [apiv2] error from fetch(https://firebase.googleapis.com/v1beta1/projects/ieee-managment-q, {"headers":{},"method":"GET","signal":{}}): ConnectTimeoutError: Connect Timeout Error (attempted addresses: 2001:4860:4841:400:::443, 172.217.113.4:443, 2001:4860:4845:400:::443, 172.217.112.4:443, 2001:4860:4840:400:::443, 172.217.119.4:443, 2001:4860:4846:400:::443, 172.217.114.4:443, timeout: 10000ms)
+[debug] [2026-08-28T16:32:59.804Z] Failed to make request to https://firebase.googleapis.com/v1beta1/projects/ieee-managment-q (original: Connect Timeout Error (attempted addresses: 2001:4860:4841:400:::443, 172.217.113.4:443, 2001:4860:4845:400:::443, 172.217.112.4:443, 2001:4860:4840:400:::443, 172.217.119.4:443, 2001:4860:4846:400:::443, 172.217.114.4:443, timeout: 10000ms))
+[info] 
+[info] === Deploying to 'ieee-managment-q'...
+[info] 
+[info] i  deploying hosting 
+[debug] [2026-08-28T16:32:59.808Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:32:59.809Z] Checked if tokens are valid: true, expires at: 1787937643221
+[debug] [2026-08-28T16:32:59.809Z] >>> [apiv2][query] GET https://firebasehosting.googleapis.com/v1beta1/projects/ieee-managment-q/sites/ieeequ [none]
+[debug] [2026-08-28T16:33:10.301Z] *** [apiv2] error from fetch(https://firebasehosting.googleapis.com/v1beta1/projects/ieee-managment-q/sites/ieeequ, {"headers":{},"method":"GET"}): ConnectTimeoutError: Connect Timeout Error (attempted address: firebasehosting.googleapis.com:443, timeout: 10000ms)
+[debug] [2026-08-28T16:33:15.305Z] Error: Timed out.
+    at Timeout._onTimeout (/home/bader/.npm/_npx/7750544ccf494d8b/node_modules/firebase-tools/lib/utils.js:296:49)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:7)
+[error] 
+[error] Error: An unexpected error has occurred.

@@ -22,9 +22,9 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${cairo.className} bg-slate-50 text-slate-900 antialiased`}>
         <AuthProvider>
-          <div className="flex min-h-screen pb-20 md:pb-0">
+          <div className="flex min-h-screen pb-24 md:pb-0">
             <Sidebar />
-            <main className="flex-1 md:ml-[280px] p-4 md:p-8 w-full overflow-x-hidden">
+            <main className="flex-1 md:ml-[280px] px-4 py-6 md:p-8 w-full overflow-x-hidden">
               <div className="max-w-6xl mx-auto">
                 {children}
               </div>
