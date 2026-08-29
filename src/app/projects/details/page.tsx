@@ -2,10 +2,10 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useProjects, useProjectTasks, useProjectHandoffs, useUsers, useDepartments } from '@/lib/hooks';
+import { useProjects, useProjectTasks, useProjectHandoffs, useUsers, useDepartments, useTasks } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
-import { ArrowRight, Plus, FileText, CheckCircle, Star, Upload, Clock, AlertCircle, ArrowLeftRight } from 'lucide-react';
-import { Modal, AddHandoffModal } from '@/components/Modals';
+import { ArrowRight, Plus, FileText, CheckCircle, Star, Upload, Clock, AlertCircle, ArrowLeftRight, Trash2 } from 'lucide-react';
+import { Modal, AddHandoffModal, SubmitDeliverableModal, ConfirmDeleteModal } from '@/components/Modals';
 import { uploadFile } from '@/lib/storage';
 import toast from 'react-hot-toast';
 
@@ -15,7 +15,7 @@ function ProjectDetailsContent() {
   const projectId = searchParams.get('id') as string;
   
   const { projects } = useProjects();
-  const { projectTasks, addProjectTask, updateProjectTask } = useProjectTasks(projectId);
+  const { projectTasks, addProjectTask, updateProjectTask, deleteProjectTask } = useProjectTasks(projectId);
   const { handoffs, addHandoff, updateHandoff } = useProjectHandoffs(projectId);
   const { users } = useUsers();
   const { user } = useAuth();
@@ -26,17 +26,18 @@ function ProjectDetailsContent() {
 
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isHandoffModalOpen, setIsHandoffModalOpen] = useState(false);
-  const [taskFormData, setTaskFormData] = useState<{ title: string, departmentIds: string[], deadline: string }>({ title: '', departmentIds: [], deadline: '' });
+  const [taskFormData, setTaskFormData] = useState<{ title: string, departmentIds: string[], deadline: string, autoCreateTask: boolean }>({ title: '', departmentIds: [], deadline: '', autoCreateTask: false });
   const [showDepartmentsDropdown, setShowDepartmentsDropdown] = useState(false);
   
-  const [uploadingTaskId, setUploadingTaskId] = useState<string | null>(null);
-  const [submitLinkTaskId, setSubmitLinkTaskId] = useState<string | null>(null);
-  const [fileLinkInput, setFileLinkInput] = useState('');
+  const [submitDeliverableTaskId, setSubmitDeliverableTaskId] = useState<string | null>(null);
+  const [isSubmittingDeliverable, setIsSubmittingDeliverable] = useState(false);
   
   const [reviewTaskId, setReviewTaskId] = useState<string | null>(null);
+  const [taskToDelete, setTaskToDelete] = useState<{id: string, title: string} | null>(null);
   const [rating, setRating] = useState(0);
 
   const { departments } = useDepartments();
+  const { addTask } = useTasks();
 
   if (!project) {
     return <div className="text-center p-8">جاري التحميل...</div>;
@@ -45,56 +46,62 @@ function ProjectDetailsContent() {
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      let linkedTaskId = undefined;
+      
+      if (taskFormData.autoCreateTask) {
+        linkedTaskId = await addTask({
+          title: `تسليمة مشروع: ${project.title} - ${taskFormData.title}`,
+          projectId: projectId,
+          departmentIds: taskFormData.departmentIds,
+          status: 'To Do',
+          priority: 'Medium',
+          createdByEmail: user?.email || '',
+          createdByName: user?.displayName || 'Unknown',
+        });
+      }
+
       await addProjectTask({
-        ...taskFormData,
+        title: taskFormData.title,
+        departmentIds: taskFormData.departmentIds,
+        deadline: taskFormData.deadline,
         projectId,
+        linkedTaskId,
         status: 'To Do',
         createdByEmail: user?.email || '',
         createdByName: user?.displayName || 'Unknown',
       });
-      toast.success('تم إضافة التسليمة بنجاح');
+      toast.success('تم إضافة التسليمة بنجاح' + (taskFormData.autoCreateTask ? ' وتم إنشاء مهمة مرتبطة في لوحة المهام' : ''));
       setIsTaskModalOpen(false);
-      setTaskFormData({ title: '', departmentIds: [], deadline: '' });
+      setTaskFormData({ title: '', departmentIds: [], deadline: '', autoCreateTask: false });
     } catch (error) {
       toast.error('حدث خطأ أثناء الإضافة');
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, taskId: string) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingTaskId(taskId);
+  const handleDeliverableSubmit = async (data: any) => {
+    if (!submitDeliverableTaskId) return;
+    setIsSubmittingDeliverable(true);
     try {
-      const url = await uploadFile(file, `projects/${projectId}/tasks/${taskId}`);
-      await updateProjectTask(taskId, {
-        fileUrl: url,
+      let finalFileUrl = data.linkUrl;
+      
+      if (data.submissionType === 'file' && data.file) {
+        finalFileUrl = await uploadFile(data.file, `projects/${projectId}/tasks/${submitDeliverableTaskId}`);
+      }
+
+      await updateProjectTask(submitDeliverableTaskId, {
+        submissionType: data.submissionType,
+        linkUrl: data.linkUrl,
+        submissionText: data.submissionText,
+        fileUrl: finalFileUrl,
         status: 'Review',
         actualDeliveryDate: new Date().toISOString()
       });
-      toast.success('تم رفع الملف وهو الآن بانتظار الاعتماد');
+      toast.success('تم التسليم وهو الآن بانتظار الاعتماد 🚀');
+      setSubmitDeliverableTaskId(null);
     } catch (error) {
-      toast.error('حدث خطأ أثناء رفع الملف');
+      toast.error('حدث خطأ أثناء التسليم');
     }
-    setUploadingTaskId(null);
-  };
-
-  const handleLinkSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!submitLinkTaskId || !fileLinkInput.trim()) return;
-
-    try {
-      await updateProjectTask(submitLinkTaskId, {
-        fileUrl: fileLinkInput.trim(),
-        status: 'Review',
-        actualDeliveryDate: new Date().toISOString()
-      });
-      toast.success('تم إرفاق رابط التسليمة وهو الآن بانتظار الاعتماد 🚀');
-      setSubmitLinkTaskId(null);
-      setFileLinkInput('');
-    } catch (error) {
-      toast.error('حدث خطأ أثناء حفظ الرابط');
-    }
+    setIsSubmittingDeliverable(false);
   };
 
   const handleApprove = async () => {
@@ -222,7 +229,15 @@ function ProjectDetailsContent() {
               ) : (
                 projectTasks.map((task) => (
                   <tr key={task.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4 font-semibold text-slate-800">{task.title}</td>
+                    <td className="px-6 py-4 font-semibold text-slate-800">
+                      <div>{task.title}</div>
+                      {task.linkedTaskId && (
+                        <div className="flex items-center gap-1 mt-1 text-xs text-[#00629B]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#00629B]"></span>
+                          <span>مرتبط بمهمة في الأقسام</span>
+                        </div>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-sm text-slate-600">
                     <div className="flex flex-wrap gap-1">
                       {(task.departmentIds || (task.department ? [task.department] : [])).map((deptId, idx) => {
@@ -262,19 +277,24 @@ function ProjectDetailsContent() {
                         {task.status !== 'Done' && (
                           <button 
                             onClick={() => {
-                              setSubmitLinkTaskId(task.id);
-                              setFileLinkInput(task.fileUrl || '');
+                              setSubmitDeliverableTaskId(task.id);
                             }} 
-                            className="text-sm font-bold text-[#00629B] hover:text-[#005180] flex items-center gap-1 bg-blue-50 px-3 py-1.5 rounded-lg transition-colors"
+                            className="text-sm font-bold text-white hover:bg-[#005180] flex items-center gap-1 bg-[#00629B] shadow-sm px-4 py-2 rounded-lg transition-all hover:scale-105"
                           >
                             <Upload className="w-4 h-4" />
-                            {task.fileUrl ? 'تعديل الرابط' : 'إرفاق رابط (Drive)'}
+                            تسليم العمل
                           </button>
                         )}
 
                         {isManager && task.status === 'Review' && (
                           <button onClick={() => setReviewTaskId(task.id)} className="text-sm font-bold text-green-600 hover:text-green-700 flex items-center gap-1 bg-green-50 px-3 py-1.5 rounded-lg transition-colors">
-                            <CheckCircle className="w-4 h-4" /> اعتماد وتقييم
+                            <CheckCircle className="w-4 h-4" /> اعتماد
+                          </button>
+                        )}
+                        
+                        {isManager && (
+                          <button onClick={() => setTaskToDelete({ id: task.id, title: task.title })} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="حذف التسليمة">
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         )}
                       </div>
@@ -407,34 +427,42 @@ function ProjectDetailsContent() {
             <input required type="date" className="w-full min-h-[44px] px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#00629B] outline-none" 
               value={taskFormData.deadline} onChange={e => setTaskFormData({...taskFormData, deadline: e.target.value})} />
           </div>
+          
+          <label className="flex items-center gap-2 mt-4 cursor-pointer p-3 bg-blue-50 border border-blue-100 rounded-lg transition-colors hover:bg-blue-100">
+            <input 
+              type="checkbox" 
+              className="w-5 h-5 text-[#00629B] rounded focus:ring-[#00629B]" 
+              checked={taskFormData.autoCreateTask} 
+              onChange={e => setTaskFormData({...taskFormData, autoCreateTask: e.target.checked})} 
+            />
+            <span className="text-sm font-bold text-[#00629B]">
+              توليد مهمة تلقائياً في جداول الأقسام المحددة
+            </span>
+          </label>
+
           <button type="submit" className="w-full bg-[#00629B] text-white py-3 rounded-lg font-bold hover:bg-[#005180] transition-colors mt-4">
             حفظ التسليمة
           </button>
         </form>
       </Modal>
 
-      {/* Link Submission Modal */}
-      <Modal isOpen={!!submitLinkTaskId} onClose={() => { setSubmitLinkTaskId(null); setFileLinkInput(''); }} title="إرفاق رابط التسليمة (Google Drive)">
-        <form onSubmit={handleLinkSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">رابط الملف / مجلد Google Drive / Canva</label>
-            <input 
-              required 
-              type="url" 
-              className="w-full min-h-[44px] px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#00629B] outline-none ltr text-left" 
-              placeholder="https://drive.google.com/..."
-              value={fileLinkInput} 
-              onChange={e => setFileLinkInput(e.target.value)} 
-            />
-            <p className="text-xs text-slate-500 mt-1">تأكد من اختيار صلاحية "أي شخص لديه الرابط يمكنه العرض" في Google Drive.</p>
-          </div>
-          <button type="submit" className="w-full bg-[#00629B] text-white py-3 rounded-lg font-bold hover:bg-[#005180] transition-colors mt-4">
-            حفظ الرابط وإرسال للمراجعة
-          </button>
-        </form>
-      </Modal>
+      <SubmitDeliverableModal 
+        isOpen={!!submitDeliverableTaskId} 
+        onClose={() => setSubmitDeliverableTaskId(null)} 
+        onSubmit={handleDeliverableSubmit} 
+        isSubmitting={isSubmittingDeliverable} 
+      />
 
       <AddHandoffModal isOpen={isHandoffModalOpen} onClose={() => setIsHandoffModalOpen(false)} onSubmit={handleAddHandoff} />
+      
+      <ConfirmDeleteModal 
+        isOpen={!!taskToDelete} 
+        onClose={() => setTaskToDelete(null)} 
+        onConfirm={async () => {
+          if (taskToDelete) await deleteProjectTask(taskToDelete.id);
+        }} 
+        itemName={taskToDelete?.title || ''} 
+      />
 
       {/* Review Modal */}
       <Modal isOpen={!!reviewTaskId} onClose={() => setReviewTaskId(null)} title="اعتماد وتقييم المهمة">

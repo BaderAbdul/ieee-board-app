@@ -2,8 +2,9 @@
 
 import { useAuth } from '@/context/AuthContext';
 import { useUsers, UserProfile, useDocuments, useDepartments } from '@/lib/hooks';
-import { Shield, ShieldAlert, Users, Trash2, FileText, Plus, Edit, LayoutGrid } from 'lucide-react';
+import { Shield, ShieldAlert, Users, Trash2, FileText, Plus, Edit, LayoutGrid, Database, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { ConfirmDeleteModal, AddDocumentModal, AddDepartmentModal } from '@/components/Modals';
 
 export default function AdminPage() {
@@ -22,6 +23,9 @@ export default function AdminPage() {
   const [editingDeptId, setEditingDeptId] = useState<any>(null);
   const [deletingDeptId, setDeletingDeptId] = useState<string | null>(null);
   const [isDeptModalOpen, setIsDeptModalOpen] = useState(false);
+
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [isExportingSheets, setIsExportingSheets] = useState(false);
 
   // Allow main admin email OR anyone with role 'admin'
   const isAdmin = user?.email === 'ebaderabdul@gmail.com' || profile?.role === 'admin';
@@ -434,6 +438,76 @@ export default function AdminPage() {
               لا توجد وثائق مضافة حالياً. الوثائق التي تضيفها هنا ستظهر لجميع الأعضاء في صفحة Resources.
             </div>
           )}
+        </div>
+      </div>
+
+      {/* GOOGLE SHEETS 2-WAY SYNC SECTION */}
+      <div className="space-y-4 pt-4 border-t border-slate-200" dir="rtl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+              <Database className="w-6 h-6 text-green-600" />
+              المزامنة المزدوجة مع Google Sheets (2-Way Sync)
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">ربط كلي ومباشر بين قاعدة بيانات التطبيق وملف Google Sheets واحد موحد.</p>
+          </div>
+          
+          <button 
+            onClick={async () => {
+              setIsExportingSheets(true);
+              try {
+                const scriptRes = await fetch('/google-apps-script.js');
+                const scriptText = await scriptRes.text();
+                await navigator.clipboard.writeText(scriptText);
+                setCopiedScript(true);
+                toast.success('تم نسخ كود الربط الخاص بـ Apps Script 📋');
+                setTimeout(() => setCopiedScript(false), 3000);
+              } catch (e) {
+                toast.error('حدث خطأ أثناء نسخ الكود');
+              }
+              setIsExportingSheets(false);
+            }}
+            className="flex items-center justify-center gap-2 bg-green-600 text-white px-5 py-2.5 min-h-[44px] rounded-xl font-bold hover:bg-green-700 transition-colors shadow-sm text-sm shrink-0"
+          >
+            {copiedScript ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copiedScript ? 'تم نسخ كود الربط!' : 'نسخ كود Google Apps Script'}
+          </button>
+        </div>
+
+        <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200/80 rounded-2xl p-6 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white/80 p-4 rounded-xl border border-green-100 shadow-sm">
+              <span className="text-xs font-bold text-green-700 uppercase tracking-wider block mb-1">مسار الـ Webhook الخاص بموقعكم</span>
+              <code className="text-xs bg-slate-100 p-2 rounded block font-mono text-slate-700 break-all select-all">
+                https://ieeequ.web.app/api/sheets-sync
+              </code>
+            </div>
+            
+            <div className="bg-white/80 p-4 rounded-xl border border-green-100 shadow-sm">
+              <span className="text-xs font-bold text-green-700 uppercase tracking-wider block mb-1">طريقة التحديث</span>
+              <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5 mt-1">
+                <RefreshCw className="w-4 h-4 text-green-600" /> 
+                مزامنة فورية عند كل تعديل (Real-time)
+              </span>
+            </div>
+
+            <div className="bg-white/80 p-4 rounded-xl border border-green-100 shadow-sm">
+              <span className="text-xs font-bold text-green-700 uppercase tracking-wider block mb-1">التبويبات المدعومة</span>
+              <span className="text-xs font-medium text-slate-600 block mt-1">
+                المشاريع، المهام، التسليمات، الأعضاء، الأهداف، الأفكار، التشييك، الموارد.
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-xl border border-green-200 space-y-3">
+            <h4 className="font-bold text-slate-900 text-base">خطوات التفعيل الفوري (لمرة واحدة فقط):</h4>
+            <ol className="list-decimal list-inside text-sm text-slate-700 space-y-2 leading-relaxed">
+              <li>افتح ملف **Google Sheets** الخاص بكم في جولد/Google Drive.</li>
+              <li>اضغط من القائمة العلوية على **إضافات (Extensions) ⬅️ Apps Script**.</li>
+              <li>امسح أي كود موجود داخل المحرر، ثم اضغط على زر **"نسخ كود Google Apps Script"** بالأعلى، والصق الكود كاملاً هناك.</li>
+              <li>احفظ الكود (أيقونة القرص 💾)، ثم اختر دالة <code className="bg-slate-100 px-1 py-0.5 rounded text-green-700 font-bold">setupTrigger</code> واضغط على **Run** لتفعيل المزامنة المباشرة!</li>
+            </ol>
+          </div>
         </div>
       </div>
 

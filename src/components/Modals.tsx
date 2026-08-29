@@ -811,3 +811,89 @@ export function AddDepartmentModal({ isOpen, onClose, onSubmit, initialData }: {
     </Modal>
   );
 }
+
+// Submit Deliverable Modal
+export function SubmitDeliverableModal({ isOpen, onClose, onSubmit, isSubmitting }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, isSubmitting: boolean }) {
+  const [type, setType] = useState<'link' | 'file' | 'text'>('link');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [text, setText] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setType('link');
+      setLinkUrl('');
+      setText('');
+      setFile(null);
+    }
+  }, [isOpen]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (type === 'link' && !linkUrl) return toast.error('يرجى إدخال الرابط');
+    if (type === 'file' && !file) return toast.error('يرجى إرفاق ملف');
+    if (type === 'text' && !text) return toast.error('يرجى كتابة النص');
+
+    await onSubmit({
+      submissionType: type,
+      linkUrl: type === 'link' ? linkUrl : '',
+      submissionText: type === 'text' ? text : '',
+      file: type === 'file' ? file : null
+    });
+    onClose();
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="تسليم العمل">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <button type="button" onClick={() => setType('link')} className={`flex-1 py-2 text-sm font-semibold rounded-md transition-colors min-h-[44px] ${type === 'link' ? 'bg-white dark:bg-slate-700 text-[#00629B] shadow' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}>
+            🔗 رابط
+          </button>
+          <button type="button" onClick={() => setType('file')} className={`flex-1 py-2 text-sm font-semibold rounded-md transition-colors min-h-[44px] ${type === 'file' ? 'bg-white dark:bg-slate-700 text-[#00629B] shadow' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}>
+            📁 ملف
+          </button>
+          <button type="button" onClick={() => setType('text')} className={`flex-1 py-2 text-sm font-semibold rounded-md transition-colors min-h-[44px] ${type === 'text' ? 'bg-white dark:bg-slate-700 text-[#00629B] shadow' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}>
+            📝 نص
+          </button>
+        </div>
+
+        <div>
+          {type === 'link' && (
+            <div>
+              <label className={labelClassName}>رابط العمل (Figma, Drive, وغيرها)</label>
+              <input type="url" className={inputClassName} placeholder="https://..." value={linkUrl} onChange={e => setLinkUrl(e.target.value)} dir="ltr" />
+            </div>
+          )}
+          
+          {type === 'file' && (
+            <div>
+              <label className={labelClassName}>إرفاق ملف</label>
+              <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-6 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 transition-colors cursor-pointer" onClick={() => document.getElementById('deliverable-file')?.click()}>
+                <input id="deliverable-file" type="file" className="hidden" onChange={e => setFile(e.target.files?.[0] || null)} />
+                <span className="text-2xl mb-2">📁</span>
+                <span className="text-slate-600 dark:text-slate-400 font-medium">{file ? file.name : 'اضغط لاختيار ملف'}</span>
+              </div>
+            </div>
+          )}
+
+          {type === 'text' && (
+            <div>
+              <label className={labelClassName}>ملاحظة أو نص التسليم</label>
+              <textarea rows={4} className={inputClassName} placeholder="اكتب تفاصيل التسليم هنا..." value={text} onChange={e => setText(e.target.value)} />
+            </div>
+          )}
+        </div>
+
+        <button type="submit" disabled={isSubmitting} className="w-full bg-[#00629B] text-white py-3 min-h-[44px] flex items-center justify-center gap-2 rounded-lg font-bold hover:bg-[#005180] transition-colors disabled:opacity-50">
+          {isSubmitting ? (
+            <>
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              جاري التسليم...
+            </>
+          ) : 'اعتماد التسليم'}
+        </button>
+      </form>
+    </Modal>
+  );
+}
