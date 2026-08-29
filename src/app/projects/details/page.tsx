@@ -397,7 +397,18 @@ function ProjectDetailsContent() {
               {taskFormData.departmentIds.length === 0 && <span className="text-slate-400">اختر الأقسام...</span>}
               {taskFormData.departmentIds.map(deptId => {
                 const dept = departments.find((d: any) => d.id === deptId);
-                return <span key={deptId} className="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded-md">{dept?.name || deptId}</span>;
+                return (
+                  <span 
+                    key={deptId} 
+                    className="text-xs px-2 py-1 rounded-md"
+                    style={{ 
+                      backgroundColor: dept?.color === 'blue' ? '#eff6ff' : dept?.color === 'green' ? '#f0fdf4' : dept?.color === 'orange' ? '#fff7ed' : dept?.color === 'red' ? '#fef2f2' : dept?.color === 'pink' ? '#fdf2f8' : dept?.color === 'teal' ? '#f0fdfa' : '#faf5ff',
+                      color: dept?.color === 'blue' ? '#3b82f6' : dept?.color === 'green' ? '#22c55e' : dept?.color === 'orange' ? '#f97316' : dept?.color === 'red' ? '#ef4444' : dept?.color === 'pink' ? '#ec4899' : dept?.color === 'teal' ? '#14b8a6' : '#a855f7'
+                    }}
+                  >
+                    {dept?.name || deptId}
+                  </span>
+                );
               })}
             </div>
             {showDepartmentsDropdown && (

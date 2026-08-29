@@ -759,15 +759,27 @@ export function AddDocumentModal({ isOpen, onClose, onSubmit }: { isOpen: boolea
 }
 
 // Department Modal
+
+import * as LucideIcons from 'lucide-react';
+
+export const DynamicIcon = ({ name, className }: { name?: string, className?: string }) => {
+  const IconComponent = (LucideIcons as any)[name || 'LayoutGrid'];
+  if (!IconComponent) return null;
+  return <IconComponent className={className} />;
+};
+
 export function AddDepartmentModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({ name: '', description: '' });
+  const [formData, setFormData] = useState({ name: '', description: '', icon: 'LayoutGrid', color: 'purple' });
+
+  const availableIcons = ['LayoutGrid', 'Users', 'Code', 'Laptop', 'Camera', 'Brush', 'Megaphone', 'Globe', 'Cpu', 'Layers', 'Video', 'PenTool', 'Briefcase', 'Shield', 'Zap', 'Star'];
+  const availableColors = ['blue', 'purple', 'green', 'orange', 'red', 'pink', 'teal'];
 
   useEffect(() => {
     if (initialData) {
-      setFormData(initialData);
+      setFormData({ ...initialData, icon: initialData.icon || 'LayoutGrid', color: initialData.color || 'purple' });
     } else {
-      setFormData({ name: '', description: '' });
+      setFormData({ name: '', description: '', icon: 'LayoutGrid', color: 'purple' });
     }
   }, [initialData, isOpen]);
 

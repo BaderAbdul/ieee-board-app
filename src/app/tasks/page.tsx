@@ -61,7 +61,14 @@ const TaskCard = ({ task, departments, onMove, onEdit, onDelete }: { task: Task,
           {(task.departmentIds || []).map((deptId, idx) => {
             const dept = departments.find(d => d.id === deptId);
             return (
-              <span key={idx} className="bg-purple-50 text-purple-700 px-2 py-1 rounded w-fit text-[10px] truncate max-w-[100px]">
+              <span 
+                key={idx} 
+                className="px-2 py-1 rounded w-fit text-[10px] truncate max-w-[100px]"
+                style={{ 
+                  backgroundColor: dept?.color === 'blue' ? '#eff6ff' : dept?.color === 'green' ? '#f0fdf4' : dept?.color === 'orange' ? '#fff7ed' : dept?.color === 'red' ? '#fef2f2' : dept?.color === 'pink' ? '#fdf2f8' : dept?.color === 'teal' ? '#f0fdfa' : '#faf5ff',
+                  color: dept?.color === 'blue' ? '#3b82f6' : dept?.color === 'green' ? '#22c55e' : dept?.color === 'orange' ? '#f97316' : dept?.color === 'red' ? '#ef4444' : dept?.color === 'pink' ? '#ec4899' : dept?.color === 'teal' ? '#14b8a6' : '#a855f7'
+                }}
+              >
                 {dept?.name || deptId}
               </span>
             );

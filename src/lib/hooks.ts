@@ -6,6 +6,8 @@ export interface Department {
   id: string;
   name: string;
   description?: string;
+  icon?: string;
+  color?: string;
   createdAt?: any;
 }
 
@@ -152,9 +154,19 @@ export function useDepartments() {
   const [departments, setDepartments] = useState<Department[]>([]);
 
   useEffect(() => {
-    const q = query(collection(db, 'departments'), orderBy('name', 'asc'));
+    // Fetch all without strict query ordering since we sort locally for complex rules
+    const q = query(collection(db, 'departments'));
     return onSnapshot(q, (snapshot) => {
-      setDepartments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Department)));
+      let depts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Department));
+      depts.sort((a, b) => {
+        const aIsChair = a.name.toLowerCase().includes('chair') || a.name.includes('الرئاسة');
+        const bIsChair = b.name.toLowerCase().includes('chair') || b.name.includes('الرئاسة');
+        
+        if (aIsChair && !bIsChair) return -1;
+        if (!aIsChair && bIsChair) return 1;
+        return a.name.localeCompare(b.name);
+      });
+      setDepartments(depts);
     });
   }, []);
 

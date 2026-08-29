@@ -5,7 +5,7 @@ import { useUsers, UserProfile, useDocuments, useDepartments } from '@/lib/hooks
 import { Shield, ShieldAlert, Users, Trash2, FileText, Plus, Edit, LayoutGrid, Database, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { ConfirmDeleteModal, AddDocumentModal, AddDepartmentModal } from '@/components/Modals';
+import { ConfirmDeleteModal, AddDocumentModal, AddDepartmentModal, DynamicIcon } from '@/components/Modals';
 
 export default function AdminPage() {
   const { user, profile } = useAuth();
@@ -368,8 +368,14 @@ export default function AdminPage() {
             <div key={dept.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center shrink-0">
-                    <LayoutGrid className="w-5 h-5 text-purple-600" />
+                  <div 
+                    className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" 
+                    style={{ 
+                      backgroundColor: dept.color === 'blue' ? '#eff6ff' : dept.color === 'green' ? '#f0fdf4' : dept.color === 'orange' ? '#fff7ed' : dept.color === 'red' ? '#fef2f2' : dept.color === 'pink' ? '#fdf2f8' : dept.color === 'teal' ? '#f0fdfa' : '#faf5ff',
+                      color: dept.color === 'blue' ? '#3b82f6' : dept.color === 'green' ? '#22c55e' : dept.color === 'orange' ? '#f97316' : dept.color === 'red' ? '#ef4444' : dept.color === 'pink' ? '#ec4899' : dept.color === 'teal' ? '#14b8a6' : '#a855f7'
+                    }}
+                  >
+                    <DynamicIcon name={dept.icon} className="w-5 h-5" />
                   </div>
                   <h3 className="font-bold text-slate-900 text-sm">{dept.name}</h3>
                 </div>

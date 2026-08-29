@@ -1,5 +1,16 @@
 {
   "projects": {
     "default": "ieee-managment-q"
-  }
+  },
+  "targets": {
+    "ieee-managment-q": {
+      "hosting": {
+        "ieeequ": [
+          "ieee-managment-q",
+          "ieeequ"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }
