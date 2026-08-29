@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Briefcase, Plus, Calendar, Edit, Trash2 } from 'lucide-react';
-import { useProjects } from '@/lib/hooks';
+import { useProjects, useDepartments } from '@/lib/hooks';
 import { AddProjectModal, ConfirmDeleteModal } from '@/components/Modals';
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
@@ -15,7 +15,10 @@ const StatusIndicator = ({ status }: { status: string }) => {
 
 export default function ProjectsPage() {
   const { projects, addProject, updateProject, deleteProject } = useProjects();
+  const { departments } = useDepartments();
   const { user } = useAuth();
+  
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<any>(null);
@@ -43,6 +46,10 @@ export default function ProjectsPage() {
     }
   };
 
+  const filteredProjects = selectedDepartment === 'all' 
+    ? projects 
+    : projects.filter(p => p.departmentIds?.includes(selectedDepartment));
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -61,8 +68,26 @@ export default function ProjectsPage() {
         )}
       </div>
 
+      <div className="flex overflow-x-auto pb-2 gap-2 snap-x scrollbar-hide">
+        <button
+          onClick={() => setSelectedDepartment('all')}
+          className={`shrink-0 px-4 py-2 min-h-[44px] rounded-full text-sm font-medium transition-colors ${selectedDepartment === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+        >
+          الكل
+        </button>
+        {departments.map(dept => (
+          <button
+            key={dept.id}
+            onClick={() => setSelectedDepartment(dept.id)}
+            className={`shrink-0 px-4 py-2 min-h-[44px] rounded-full text-sm font-medium transition-colors ${selectedDepartment === dept.id ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+          >
+            {dept.name}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {projects.map((project) => (
+        {filteredProjects.map((project) => (
           <div key={project.id} className="glass-card p-6 flex flex-col hover:border-[#00629B]/30 hover:shadow-md transition-all group relative">
             <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white/80 backdrop-blur-sm p-1 rounded-lg border border-slate-100 shadow-sm z-10">
               <button onClick={() => setEditingProject(project)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-100 rounded-md transition-colors">
@@ -75,11 +100,21 @@ export default function ProjectsPage() {
 
             <div className="flex justify-between items-start mb-4">
               <div className="flex gap-2 flex-wrap">
-                <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#00629B]">
-                  {project.goalId}
-                </span>
+                {(project.goalIds || (project.goalId ? [project.goalId] : [])).map((gId, idx) => (
+                  <span key={idx} className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#00629B]">
+                    {gId}
+                  </span>
+                ))}
+                {(project.departmentIds || []).map((deptId, idx) => {
+                  const dept = departments.find(d => d.id === deptId);
+                  return (
+                    <span key={idx} className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-50 text-purple-700">
+                      {dept?.name || deptId}
+                    </span>
+                  );
+                })}
                 {project.category && (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-50 text-purple-700">
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">
                     {project.category}
                   </span>
                 )}
@@ -87,7 +122,7 @@ export default function ProjectsPage() {
               <StatusIndicator status={project.status} />
             </div>
             
-            <Link href={`/projects/${project.id}`}>
+            <Link href={`/projects/details?id=${project.id}`}>
               <h3 className="text-lg font-bold text-slate-900 mb-2 group-hover:text-[#00629B] transition-colors line-clamp-2">
                 {project.title}
               </h3>
@@ -98,14 +133,18 @@ export default function ProjectsPage() {
             )}
             
             <div className="mt-auto space-y-4 pt-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-slate-500 flex items-center gap-1.5">
-                  <div className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                    {project.owner?.substring(0, 2).toUpperCase() || 'NA'}
-                  </div>
-                  {project.owner}
-                </span>
-                <span className="text-slate-500 flex items-center gap-1.5 font-medium">
+              <div className="flex items-center justify-between text-sm flex-wrap gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {(project.owners || (project.owner ? [project.owner] : [])).map((owner, idx) => (
+                    <span key={idx} className="text-slate-500 flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded-md text-xs">
+                      <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center text-[8px] font-bold text-slate-600">
+                        {owner?.substring(0, 2).toUpperCase() || 'NA'}
+                      </div>
+                      {owner}
+                    </span>
+                  ))}
+                </div>
+                <span className="text-slate-500 flex items-center gap-1.5 font-medium ml-auto">
                   <Calendar className="w-4 h-4" />
                   {project.deadline}
                 </span>
@@ -130,7 +169,7 @@ export default function ProjectsPage() {
             </div>
           </div>
         ))}
-        {projects.length === 0 && (
+        {filteredProjects.length === 0 && (
           <div className="col-span-full py-16 text-center flex flex-col items-center justify-center">
             <Briefcase className="w-16 h-16 text-slate-200 mb-4" />
             <h3 className="text-xl font-bold text-slate-700 mb-2">لا توجد مشاريع حالياً</h3>

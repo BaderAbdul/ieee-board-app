@@ -60,144 +60,72 @@ export default function GoalsPage() {
         )}
       </div>
 
-      <div className="glass-card">
-        <div className="overflow-x-auto p-4 -mx-4 sm:mx-0">
-          <table className="hidden md:table w-full text-sm text-start">
-            <thead className="bg-slate-50/50 text-slate-500 uppercase text-xs tracking-wider border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-4 font-medium">Goal</th>
-                <th className="px-4 py-4 font-medium" dir="rtl">Why</th>
-                <th className="px-4 py-4 font-medium">Owner</th>
-                <th className="px-4 py-4 font-medium" dir="rtl">Success Looks Like</th>
-                <th className="px-4 py-4 font-medium">Progress</th>
-                <th className="px-4 py-4 font-medium">Status</th>
-                <th className="px-4 py-4 font-medium text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {goals.map((goal) => (
-                <tr key={goal.id} className="hover:bg-slate-50/50 transition-colors">
-                  <td className="px-4 py-4 font-bold text-slate-800 whitespace-nowrap">
-                    {goal.title}
-                  </td>
-                  <td className="px-4 py-4 text-slate-600 max-w-xs truncate" dir="rtl" title={goal.why}>
-                    {goal.why}
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-[#00629B] border border-blue-100">
-                      {goal.owner}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-slate-600 max-w-xs truncate" dir="rtl" title={goal.success}>
-                    {goal.success}
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-full bg-slate-200 rounded-full h-1.5 max-w-[80px]">
-                        <div 
-                          className="bg-[#00629B] h-1.5 rounded-full" 
-                          style={{ width: `${goal.progress}%` }}
-                        ></div>
-                      </div>
-                      <span className="text-xs font-medium text-slate-500">{goal.progress}%</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-2">
-                      <StatusIndicator status={goal.status} />
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 min-w-[120px]">
-                    <div className="flex items-center justify-center gap-2">
-                      <button onClick={() => setEditingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-blue-50 rounded-lg transition-colors">
-                        <Edit className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => setDeletingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {goals.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-16 text-center">
-                    <div className="flex flex-col items-center justify-center">
-                      <Target className="w-16 h-16 text-slate-200 mb-4" />
-                      <h3 className="text-xl font-bold text-slate-700 mb-2">لا توجد أهداف حالياً</h3>
-                      <p className="text-slate-500 mb-4" dir="rtl">ابدأ بتحديد الأهداف الاستراتيجية للفريق للربع الحالي.</p>
-                      <button onClick={() => setIsModalOpen(true)} className="bg-slate-100 text-slate-700 px-6 py-2 min-h-[44px] rounded-lg font-bold hover:bg-slate-200 transition-colors text-sm">
-                        إضافة أول هدف
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          {/* Mobile Cards */}
-          <div className="md:hidden flex flex-col gap-4">
-            {goals.map((goal) => (
-              <div key={goal.id} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col gap-3">
-                <div className="flex justify-between items-start">
-                  <div className="font-bold text-slate-800 pr-2">{goal.title}</div>
-                  <div className="pt-1 shrink-0">
-                    <StatusIndicator status={goal.status} />
-                  </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        {goals.map((goal) => (
+          <div key={goal.id} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col h-full relative group">
+            {/* Header */}
+            <div className="flex justify-between items-start mb-4 gap-4">
+              <div className="flex-1 min-w-0" dir="rtl">
+                <h3 className="font-bold text-slate-900 text-lg leading-tight mb-2">{goal.title}</h3>
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#00629B] border border-blue-100">
+                  {goal.owner}
+                </span>
+              </div>
+              <div className="shrink-0 flex flex-col items-center gap-2">
+                <StatusIndicator status={goal.status} />
+              </div>
+            </div>
+            
+            {/* Content */}
+            <div className="flex flex-col gap-4 flex-1 mt-2" dir="rtl">
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1 block">السبب (Why)</span>
+                <p className="text-slate-700 text-sm leading-relaxed">{goal.why}</p>
+              </div>
+              
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1 block">مؤشر النجاح</span>
+                <p className="text-slate-700 text-sm leading-relaxed">{goal.success}</p>
+              </div>
+            </div>
+            
+            {/* Footer */}
+            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+              <div className="flex-1">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Progress</span>
+                  <span className="text-xs font-bold text-[#00629B]">{goal.progress}%</span>
                 </div>
-                
-                <div className="grid grid-cols-1 gap-3 text-sm mt-1">
-                  <div className="flex flex-col" dir="rtl">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider mb-1">السبب</span>
-                    <span className="text-slate-600 line-clamp-2 text-xs leading-relaxed">{goal.why}</span>
-                  </div>
-                  
-                  <div className="flex flex-col" dir="rtl">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider mb-1">مؤشر النجاح</span>
-                    <span className="text-slate-600 line-clamp-2 text-xs leading-relaxed">{goal.success}</span>
-                  </div>
-                </div>
-                
-                <div className="flex items-end justify-between mt-2 pt-3 border-t border-slate-100">
-                  <div className="flex flex-col gap-3">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-[#00629B] border border-blue-100 w-fit">
-                      {goal.owner}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <div className="w-[80px] bg-slate-200 rounded-full h-1.5">
-                        <div 
-                          className="bg-[#00629B] h-1.5 rounded-full" 
-                          style={{ width: `${goal.progress}%` }}
-                        ></div>
-                      </div>
-                      <span className="text-[10px] font-bold text-slate-500">{goal.progress}%</span>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => setEditingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-blue-50 rounded-lg transition-colors">
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => setDeletingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                <div className="w-full bg-slate-100 rounded-full h-2">
+                  <div 
+                    className="bg-gradient-to-r from-blue-500 to-[#00629B] h-2 rounded-full transition-all duration-500" 
+                    style={{ width: `${goal.progress}%` }}
+                  ></div>
                 </div>
               </div>
-            ))}
-            {goals.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-8 text-center bg-slate-50/50 rounded-xl border border-slate-200/50">
-                <Target className="w-12 h-12 text-slate-300 mb-3" />
-                <h3 className="font-bold text-slate-700 mb-1">لا توجد أهداف حالياً</h3>
-                <p className="text-xs text-slate-500 mb-4" dir="rtl">ابدأ بتحديد الأهداف الاستراتيجية.</p>
-                <button onClick={() => setIsModalOpen(true)} className="bg-white border border-slate-200 text-slate-700 px-4 py-2 min-h-[44px] rounded-lg font-bold hover:bg-slate-50 transition-colors text-xs shadow-sm">
-                  إضافة أول هدف
+              
+              <div className="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                <button onClick={() => setEditingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-blue-50 rounded-lg transition-colors">
+                  <Edit className="w-4 h-4" />
+                </button>
+                <button onClick={() => setDeletingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-            )}
+            </div>
           </div>
-        </div>
+        ))}
+
+        {goals.length === 0 && (
+          <div className="col-span-full flex flex-col items-center justify-center py-16 text-center bg-slate-50/50 rounded-2xl border border-slate-200/50 border-dashed">
+            <Target className="w-16 h-16 text-slate-300 mb-4" />
+            <h3 className="text-xl font-bold text-slate-700 mb-2">لا توجد أهداف حالياً</h3>
+            <p className="text-sm text-slate-500 mb-6" dir="rtl">ابدأ بتحديد الأهداف الاستراتيجية للفريق للربع الحالي.</p>
+            <button onClick={() => setIsModalOpen(true)} className="bg-white shadow-sm border border-slate-200 text-slate-700 px-6 py-3 min-h-[44px] rounded-xl font-bold hover:bg-slate-50 transition-colors text-sm">
+              إضافة أول هدف
+            </button>
+          </div>
+        )}
       </div>
 
       <AddGoalModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSubmit={handleAddGoal} />

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, AlertTriangle } from 'lucide-react';
-import { useUsers } from '@/lib/hooks';
+import { useUsers, useGoals, useProjects, useDepartments } from '@/lib/hooks';
 import toast from 'react-hot-toast';
 
 interface ModalProps {
@@ -14,15 +14,15 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" dir="rtl">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-xl overflow-hidden animate-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-sm" dir="rtl">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h2>
-          <button onClick={onClose} className="p-2 -mr-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center">
+          <button onClick={onClose} className="p-2 -mr-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 overscroll-contain">
           {children}
         </div>
       </div>
@@ -169,20 +169,33 @@ export function AddGoalModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
 // Project Modal (Add / Edit)
 export function AddProjectModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
   const { users } = useUsers();
+  const { goals } = useGoals();
+  const { departments } = useDepartments();
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({ title: '', goalId: '', owner: '', deadline: '', progress: 0, status: 'yellow', description: '', category: 'فعالية', target: '' });
-  const [isOtherOwner, setIsOtherOwner] = useState(false);
+  const [formData, setFormData] = useState<{
+    title: string; goalIds: string[]; owners: string[]; departmentIds: string[]; deadline: string;
+    progress: number; status: string; description: string; category: string; target: string;
+  }>({ title: '', goalIds: [], owners: [], departmentIds: [], deadline: '', progress: 0, status: 'yellow', description: '', category: 'فعالية', target: '' });
+  
+  const [showGoalsDropdown, setShowGoalsDropdown] = useState(false);
+  const [showOwnersDropdown, setShowOwnersDropdown] = useState(false);
+  const [showDepartmentsDropdown, setShowDepartmentsDropdown] = useState(false);
 
   useEffect(() => {
     if (initialData) {
-      setFormData(initialData);
-      const userExists = users.some(u => u.name === initialData.owner);
-      setIsOtherOwner(!userExists && initialData.owner !== '');
+      const parsedGoalIds = initialData.goalIds || (initialData.goalId ? [initialData.goalId] : []);
+      const parsedOwners = initialData.owners || (initialData.owner ? [initialData.owner] : []);
+      const parsedDepartments = initialData.departmentIds || (initialData.department ? [initialData.department] : []);
+      setFormData({
+        ...initialData,
+        goalIds: parsedGoalIds,
+        owners: parsedOwners,
+        departmentIds: parsedDepartments
+      });
     } else {
-      setFormData({ title: '', goalId: '', owner: '', deadline: '', progress: 0, status: 'yellow', description: '', category: 'فعالية', target: '' });
-      setIsOtherOwner(false);
+      setFormData({ title: '', goalIds: [], owners: [], departmentIds: [], deadline: '', progress: 0, status: 'yellow', description: '', category: 'فعالية', target: '' });
     }
-  }, [initialData, isOpen, users]);
+  }, [initialData, isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,6 +208,33 @@ export function AddProjectModal({ isOpen, onClose, onSubmit, initialData }: { is
       toast.error('حدث خطأ أثناء الحفظ');
     }
     setLoading(false);
+  };
+
+  const toggleGoal = (goalTitle: string) => {
+    setFormData(prev => ({
+      ...prev,
+      goalIds: prev.goalIds.includes(goalTitle) 
+        ? prev.goalIds.filter(id => id !== goalTitle) 
+        : [...prev.goalIds, goalTitle]
+    }));
+  };
+
+  const toggleOwner = (ownerName: string) => {
+    setFormData(prev => ({
+      ...prev,
+      owners: prev.owners.includes(ownerName) 
+        ? prev.owners.filter(name => name !== ownerName) 
+        : [...prev.owners, ownerName]
+    }));
+  };
+
+  const toggleDepartment = (deptId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      departmentIds: prev.departmentIds.includes(deptId) 
+        ? prev.departmentIds.filter(id => id !== deptId) 
+        : [...prev.departmentIds, deptId]
+    }));
   };
 
   return (
@@ -229,45 +269,98 @@ export function AddProjectModal({ isOpen, onClose, onSubmit, initialData }: { is
             placeholder="مثال: زيادة وعي الطلاب بالتقنيات الحديثة"
             value={formData.target} onChange={e => setFormData({...formData, target: e.target.value})} />
         </div>
-        <div>
-          <label className={labelClassName}>يخدم أي هدف استراتيجي؟</label>
-          <input required type="text" className={inputClassName} 
-            placeholder="مثال: Digital Presence"
-            value={formData.goalId} onChange={e => setFormData({...formData, goalId: e.target.value})} />
-        </div>
-        <div>
-          <label className={labelClassName}>المسؤول (Owner)</label>
-          <select 
-            className={`${inputClassName} mb-2`}
-            value={isOtherOwner ? 'other' : formData.owner}
-            onChange={(e) => {
-              if (e.target.value === 'other') {
-                setIsOtherOwner(true);
-                setFormData({...formData, owner: ''});
-              } else {
-                setIsOtherOwner(false);
-                setFormData({...formData, owner: e.target.value});
-              }
-            }}
+        
+        {/* Goals Multi-select */}
+        <div className="relative">
+          <label className={labelClassName}>يخدم أي هدف استراتيجي؟ (يمكن اختيار أكثر من هدف)</label>
+          <div 
+            className={`${inputClassName} min-h-[44px] flex items-center flex-wrap gap-1 cursor-pointer`}
+            onClick={() => setShowGoalsDropdown(!showGoalsDropdown)}
           >
-            <option value="" disabled>اختر المسؤول...</option>
-            {users.map(u => (
-              <option key={u.id} value={u.name}>{u.name} - {u.position}</option>
+            {formData.goalIds.length === 0 && <span className="text-slate-400">اختر الأهداف...</span>}
+            {formData.goalIds.map(gId => (
+              <span key={gId} className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-md">{gId}</span>
             ))}
-            <option value="other">شخص آخر (كتابة يدوية)</option>
-          </select>
-          {isOtherOwner && (
-            <input required type="text" className={inputClassName} 
-              placeholder="اكتب اسم المسؤول..."
-              value={formData.owner} onChange={e => setFormData({...formData, owner: e.target.value})} />
+          </div>
+          {showGoalsDropdown && (
+            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+              {goals.map(g => (
+                <div 
+                  key={g.id} 
+                  className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer border-b border-slate-50 last:border-0"
+                  onClick={() => toggleGoal(g.title)}
+                >
+                  <input type="checkbox" checked={formData.goalIds.includes(g.title)} readOnly className="w-4 h-4 text-[#00629B] rounded focus:ring-[#00629B]" />
+                  <span className="text-sm text-slate-700">{g.title}</span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
+
+        {/* Owners Multi-select */}
+        <div className="relative">
+          <label className={labelClassName}>المسؤولون (Owners) - يمكن اختيار أكثر من مسؤول</label>
+          <div 
+            className={`${inputClassName} min-h-[44px] flex items-center flex-wrap gap-1 cursor-pointer`}
+            onClick={() => setShowOwnersDropdown(!showOwnersDropdown)}
+          >
+            {formData.owners.length === 0 && <span className="text-slate-400">اختر المسؤولين...</span>}
+            {formData.owners.map(owner => (
+              <span key={owner} className="bg-slate-100 text-slate-800 text-xs px-2 py-1 rounded-md">{owner}</span>
+            ))}
+          </div>
+          {showOwnersDropdown && (
+            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+              {users.map(u => (
+                <div 
+                  key={u.id} 
+                  className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer border-b border-slate-50 last:border-0"
+                  onClick={() => toggleOwner(u.name)}
+                >
+                  <input type="checkbox" checked={formData.owners.includes(u.name)} readOnly className="w-4 h-4 text-[#00629B] rounded focus:ring-[#00629B]" />
+                  <span className="text-sm text-slate-700">{u.name} - {u.position}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Departments Multi-select */}
+        <div className="relative">
+          <label className={labelClassName}>الأقسام المسؤولة (Departments) - يمكن اختيار أكثر من قسم</label>
+          <div 
+            className={`${inputClassName} min-h-[44px] flex items-center flex-wrap gap-1 cursor-pointer`}
+            onClick={() => setShowDepartmentsDropdown(!showDepartmentsDropdown)}
+          >
+            {formData.departmentIds.length === 0 && <span className="text-slate-400">اختر الأقسام...</span>}
+            {formData.departmentIds.map(deptId => {
+              const dept = departments.find(d => d.id === deptId);
+              return <span key={deptId} className="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded-md">{dept?.name || deptId}</span>;
+            })}
+          </div>
+          {showDepartmentsDropdown && (
+            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+              {departments.map(d => (
+                <div 
+                  key={d.id} 
+                  className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer border-b border-slate-50 last:border-0"
+                  onClick={() => toggleDepartment(d.id)}
+                >
+                  <input type="checkbox" checked={formData.departmentIds.includes(d.id)} readOnly className="w-4 h-4 text-[#00629B] rounded focus:ring-[#00629B]" />
+                  <span className="text-sm text-slate-700">{d.name}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div>
           <label className={labelClassName}>الموعد النهائي (Deadline)</label>
-          <input required type="text" className={inputClassName} 
-            placeholder="مثال: Oct 15"
+          <input required type="date" className={inputClassName} 
             value={formData.deadline} onChange={e => setFormData({...formData, deadline: e.target.value})} />
         </div>
+        
         {initialData && (
           <div>
             <label className={labelClassName}>نسبة الإنجاز (Progress %)</label>
@@ -291,20 +384,33 @@ export function AddProjectModal({ isOpen, onClose, onSubmit, initialData }: { is
 // Task Modal (Add / Edit)
 export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
   const { users } = useUsers();
+  const { projects } = useProjects();
+  const { departments } = useDepartments();
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({ title: '', projectId: '', owner: '', priority: 'Medium', status: 'To Do' });
-  const [isOtherOwner, setIsOtherOwner] = useState(false);
+  const [formData, setFormData] = useState<{
+    title: string; projectId: string; owners: string[]; departmentIds: string[]; priority: string; status: string;
+  }>({ title: '', projectId: '', owners: [], departmentIds: [], priority: 'Medium', status: 'To Do' });
+  
+  const [showOwnersDropdown, setShowOwnersDropdown] = useState(false);
+  const [showDepartmentsDropdown, setShowDepartmentsDropdown] = useState(false);
+  const [isOtherProject, setIsOtherProject] = useState(false);
 
   useEffect(() => {
     if (initialData) {
-      setFormData(initialData);
-      const userExists = users.some(u => u.name === initialData.owner);
-      setIsOtherOwner(!userExists && initialData.owner !== '');
+      const parsedOwners = initialData.owners || (initialData.owner ? [initialData.owner] : []);
+      const parsedDepartments = initialData.departmentIds || (initialData.department ? [initialData.department] : []);
+      setFormData({
+        ...initialData,
+        owners: parsedOwners,
+        departmentIds: parsedDepartments
+      });
+      const projectExists = projects.some(p => p.title === initialData.projectId);
+      setIsOtherProject(!projectExists && initialData.projectId !== '');
     } else {
-      setFormData({ title: '', projectId: '', owner: '', priority: 'Medium', status: 'To Do' });
-      setIsOtherOwner(false);
+      setFormData({ title: '', projectId: '', owners: [], departmentIds: [], priority: 'Medium', status: 'To Do' });
+      setIsOtherProject(false);
     }
-  }, [initialData, isOpen, users]);
+  }, [initialData, isOpen, projects]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,6 +425,24 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
     setLoading(false);
   };
 
+  const toggleOwner = (ownerName: string) => {
+    setFormData(prev => ({
+      ...prev,
+      owners: prev.owners.includes(ownerName) 
+        ? prev.owners.filter(name => name !== ownerName) 
+        : [...prev.owners, ownerName]
+    }));
+  };
+
+  const toggleDepartment = (deptId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      departmentIds: prev.departmentIds.includes(deptId) 
+        ? prev.departmentIds.filter(id => id !== deptId) 
+        : [...prev.departmentIds, deptId]
+    }));
+  };
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={initialData ? "تعديل المهمة" : "إضافة مهمة جديدة (Task)"}>
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -329,36 +453,86 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
             value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} />
         </div>
         <div>
-          <label className={labelClassName}>اسم المشروع التابعة له</label>
-          <input required type="text" className={inputClassName} 
-            placeholder="مثال: IEEE Platform MVP"
-            value={formData.projectId} onChange={e => setFormData({...formData, projectId: e.target.value})} />
-        </div>
-        <div>
-          <label className={labelClassName}>المنفذ (Owner)</label>
+          <label className={labelClassName}>المشروع التابعة له</label>
           <select 
             className={`${inputClassName} mb-2`}
-            value={isOtherOwner ? 'other' : formData.owner}
+            value={isOtherProject ? 'other' : formData.projectId}
             onChange={(e) => {
               if (e.target.value === 'other') {
-                setIsOtherOwner(true);
-                setFormData({...formData, owner: ''});
+                setIsOtherProject(true);
+                setFormData({...formData, projectId: ''});
               } else {
-                setIsOtherOwner(false);
-                setFormData({...formData, owner: e.target.value});
+                setIsOtherProject(false);
+                setFormData({...formData, projectId: e.target.value});
               }
             }}
           >
-            <option value="" disabled>اختر المنفذ...</option>
-            {users.map(u => (
-              <option key={u.id} value={u.name}>{u.name} - {u.position}</option>
+            <option value="" disabled>اختر المشروع...</option>
+            {projects.map(p => (
+              <option key={p.id} value={p.title}>{p.title}</option>
             ))}
-            <option value="other">شخص آخر (كتابة يدوية)</option>
+            <option value="other">مشروع آخر (كتابة يدوية)</option>
           </select>
-          {isOtherOwner && (
+          {isOtherProject && (
             <input required type="text" className={inputClassName} 
-              placeholder="اكتب اسم المنفذ..."
-              value={formData.owner} onChange={e => setFormData({...formData, owner: e.target.value})} />
+              placeholder="مثال: IEEE Platform MVP"
+              value={formData.projectId} onChange={e => setFormData({...formData, projectId: e.target.value})} />
+          )}
+        </div>
+        {/* Owners Multi-select */}
+        <div className="relative">
+          <label className={labelClassName}>المنفذون (Owners) - يمكن اختيار أكثر من منفذ</label>
+          <div 
+            className={`${inputClassName} min-h-[44px] flex items-center flex-wrap gap-1 cursor-pointer`}
+            onClick={() => setShowOwnersDropdown(!showOwnersDropdown)}
+          >
+            {formData.owners.length === 0 && <span className="text-slate-400">اختر المنفذين...</span>}
+            {formData.owners.map(owner => (
+              <span key={owner} className="bg-slate-100 text-slate-800 text-xs px-2 py-1 rounded-md">{owner}</span>
+            ))}
+          </div>
+          {showOwnersDropdown && (
+            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+              {users.map(u => (
+                <div 
+                  key={u.id} 
+                  className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer border-b border-slate-50 last:border-0"
+                  onClick={() => toggleOwner(u.name)}
+                >
+                  <input type="checkbox" checked={formData.owners.includes(u.name)} readOnly className="w-4 h-4 text-[#00629B] rounded focus:ring-[#00629B]" />
+                  <span className="text-sm text-slate-700">{u.name} - {u.position}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Departments Multi-select */}
+        <div className="relative">
+          <label className={labelClassName}>الأقسام المسؤولة (Departments) - يمكن اختيار أكثر من قسم</label>
+          <div 
+            className={`${inputClassName} min-h-[44px] flex items-center flex-wrap gap-1 cursor-pointer`}
+            onClick={() => setShowDepartmentsDropdown(!showDepartmentsDropdown)}
+          >
+            {formData.departmentIds.length === 0 && <span className="text-slate-400">اختر الأقسام...</span>}
+            {formData.departmentIds.map(deptId => {
+              const dept = departments.find(d => d.id === deptId);
+              return <span key={deptId} className="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded-md">{dept?.name || deptId}</span>;
+            })}
+          </div>
+          {showDepartmentsDropdown && (
+            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+              {departments.map(d => (
+                <div 
+                  key={d.id} 
+                  className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer border-b border-slate-50 last:border-0"
+                  onClick={() => toggleDepartment(d.id)}
+                >
+                  <input type="checkbox" checked={formData.departmentIds.includes(d.id)} readOnly className="w-4 h-4 text-[#00629B] rounded focus:ring-[#00629B]" />
+                  <span className="text-sm text-slate-700">{d.name}</span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
         <div>
@@ -443,6 +617,195 @@ export function AddIdeaModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
               جاري الحفظ...
             </>
           ) : (initialData ? 'حفظ التعديلات' : 'شارك فكرتك')}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+// Handoff Modal (Add / Edit)
+export function AddHandoffModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({ title: '', fromDepartment: '', toDepartment: '', deadline: '', notes: '' });
+  const { departments } = useDepartments();
+
+  useEffect(() => {
+    if (initialData) {
+      setFormData(initialData);
+    } else {
+      setFormData({ title: '', fromDepartment: '', toDepartment: '', deadline: '', notes: '' });
+    }
+  }, [initialData, isOpen]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSubmit(formData);
+      toast.success(initialData ? 'تم التعديل بنجاح' : 'تم إضافة التسليمة بنجاح');
+      onClose();
+    } catch (error) {
+      toast.error('حدث خطأ أثناء الحفظ');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={initialData ? "تعديل التسليمة" : "إضافة تسليمة بين الأقسام (Handoff)"}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className={labelClassName}>ما الذي يتم تسليمه؟ (WHAT)</label>
+          <input required type="text" className={inputClassName} 
+            placeholder="مثال: تصاميم هوية الفعالية"
+            value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className={labelClassName}>من القسم المرسل؟ (FROM)</label>
+            <select required className={inputClassName}
+              value={formData.fromDepartment} onChange={e => setFormData({...formData, fromDepartment: e.target.value})}>
+              <option value="" disabled>اختر...</option>
+              {departments.map(d => <option key={`from-${d.id}`} value={d.name}>{d.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={labelClassName}>إلى القسم المستلم؟ (TO)</label>
+            <select required className={inputClassName}
+              value={formData.toDepartment} onChange={e => setFormData({...formData, toDepartment: e.target.value})}>
+              <option value="" disabled>اختر...</option>
+              {departments.map(d => <option key={`to-${d.id}`} value={d.name}>{d.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className={labelClassName}>ما الموعد النهائي؟ (WHEN)</label>
+          <input required type="date" className={inputClassName} 
+            value={formData.deadline} onChange={e => setFormData({...formData, deadline: e.target.value})} />
+        </div>
+        <div>
+          <label className={labelClassName}>تعليمات أو سياق إضافي (NOTE)</label>
+          <textarea rows={3} className={inputClassName} 
+            placeholder="ملاحظات مهمة للقسم المستلم..."
+            value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} />
+        </div>
+        <button type="submit" disabled={loading} className="w-full bg-[#00629B] text-white py-3 min-h-[44px] flex items-center justify-center gap-2 rounded-lg font-bold hover:bg-[#005180] transition-colors disabled:opacity-50 mt-4">
+          {loading ? (
+            <>
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              جاري الحفظ...
+            </>
+          ) : (initialData ? 'حفظ التعديلات' : 'إضافة التسليمة')}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+// Document Modal (Add)
+export function AddDocumentModal({ isOpen, onClose, onSubmit }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void> }) {
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({ title: '', url: '', category: 'Handbook' });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSubmit(formData);
+      toast.success('تم إضافة الوثيقة بنجاح');
+      onClose();
+      setFormData({ title: '', url: '', category: 'Handbook' });
+    } catch (error) {
+      toast.error('حدث خطأ أثناء الحفظ');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="إضافة وثيقة للموارد (Resource Document)">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className={labelClassName}>عنوان الوثيقة</label>
+          <input required type="text" className={inputClassName} 
+            placeholder="مثال: القواعد الإرشادية"
+            value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} />
+        </div>
+        <div>
+          <label className={labelClassName}>رابط الوثيقة (URL)</label>
+          <input required type="url" className={inputClassName} 
+            placeholder="https://..."
+            value={formData.url} onChange={e => setFormData({...formData, url: e.target.value})} />
+        </div>
+        <div>
+          <label className={labelClassName}>التصنيف (Category)</label>
+          <select className={inputClassName}
+            value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})}>
+            <option value="Handbook">دليل (Handbook)</option>
+            <option value="Template">نموذج (Template)</option>
+            <option value="Policy">سياسة (Policy)</option>
+            <option value="Other">أخرى (Other)</option>
+          </select>
+        </div>
+        <button type="submit" disabled={loading} className="w-full bg-[#00629B] text-white py-3 min-h-[44px] flex items-center justify-center gap-2 rounded-lg font-bold hover:bg-[#005180] transition-colors disabled:opacity-50 mt-4">
+          {loading ? (
+            <>
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              جاري الحفظ...
+            </>
+          ) : 'إضافة الوثيقة'}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+// Department Modal
+export function AddDepartmentModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({ name: '', description: '' });
+
+  useEffect(() => {
+    if (initialData) {
+      setFormData(initialData);
+    } else {
+      setFormData({ name: '', description: '' });
+    }
+  }, [initialData, isOpen]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSubmit(formData);
+      toast.success(initialData ? 'تم تعديل القسم بنجاح' : 'تمت إضافة القسم بنجاح');
+      onClose();
+    } catch (error) {
+      toast.error('حدث خطأ أثناء الحفظ');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={initialData ? "تعديل القسم" : "إضافة قسم جديد"}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">اسم القسم</label>
+          <input required type="text" className="w-full min-h-[44px] px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00629B] focus:border-transparent transition-all" 
+            placeholder="مثال: الإدارة التنظيمية"
+            value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">وصف القسم (اختياري)</label>
+          <textarea rows={3} className="w-full min-h-[44px] px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00629B] focus:border-transparent transition-all" 
+            placeholder="وصف مختصر لدور القسم..."
+            value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+        </div>
+        <button type="submit" disabled={loading} className="w-full bg-[#00629B] text-white py-3 min-h-[44px] flex items-center justify-center gap-2 rounded-lg font-bold hover:bg-[#005180] transition-colors disabled:opacity-50 mt-4">
+          {loading ? (
+            <>
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              جاري الحفظ...
+            </>
+          ) : (initialData ? 'حفظ التعديلات' : 'إضافة القسم')}
         </button>
       </form>
     </Modal>

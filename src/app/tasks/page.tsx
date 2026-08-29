@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { CheckSquare, Plus, AlertCircle, Clock, CheckCircle2, ShieldAlert, ArrowRight, ArrowLeft, Edit, Trash2 } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { CheckSquare, Plus, AlertCircle, Clock, CheckCircle2, ShieldAlert, ArrowRight, ArrowLeft, Edit, Trash2, Filter } from 'lucide-react';
 import { clsx } from 'clsx';
-import { useTasks, Task } from '@/lib/hooks';
+import { useTasks, Task, useUsers, useDepartments } from '@/lib/hooks';
 import { AddTaskModal, ConfirmDeleteModal } from '@/components/Modals';
 import { useAuth } from '@/context/AuthContext';
 
@@ -23,7 +23,7 @@ const statuses = [
   { name: 'Blocked', icon: ShieldAlert, color: 'text-red-500', bg: 'bg-red-50/50' },
 ];
 
-const TaskCard = ({ task, onMove, onEdit, onDelete }: { task: Task, onMove: (id: string, newStatus: Task['status']) => void, onEdit: (task: Task) => void, onDelete: (task: Task) => void }) => {
+const TaskCard = ({ task, departments, onMove, onEdit, onDelete }: { task: Task, departments: any[], onMove: (id: string, newStatus: Task['status']) => void, onEdit: (task: Task) => void, onDelete: (task: Task) => void }) => {
   const currentIndex = statuses.findIndex(s => s.name === task.status);
   const canMoveLeft = currentIndex > 0;
   const canMoveRight = currentIndex < statuses.length - 1;
@@ -43,15 +43,29 @@ const TaskCard = ({ task, onMove, onEdit, onDelete }: { task: Task, onMove: (id:
         <span className={clsx("text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border", getPriorityColor(task.priority))}>
           {task.priority}
         </span>
-        <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-[#00629B] border border-blue-100 shrink-0" title={task.owner}>
-          {task.owner?.substring(0, 2).toUpperCase() || 'NA'}
+        <div className="flex -space-x-2 overflow-hidden">
+          {(task.owners || (task.owner ? [task.owner] : [])).map((owner, idx) => (
+            <div key={idx} className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-[#00629B] border border-blue-100 shrink-0 shadow-sm" title={owner}>
+              {owner?.substring(0, 2).toUpperCase() || 'NA'}
+            </div>
+          ))}
         </div>
       </div>
       <h4 className="font-semibold text-slate-800 text-sm mb-3 group-hover:text-[#00629B] transition-colors line-clamp-2" dir="rtl">{task.title}</h4>
       
       <div className="flex flex-col gap-2 mt-auto text-xs font-medium text-slate-500 mb-8">
-        <div className="flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded w-fit max-w-full">
-          <span className="truncate">{task.projectId}</span>
+        <div className="flex flex-wrap gap-1 mt-1">
+          <div className="flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded w-fit max-w-full">
+            <span className="truncate">{task.projectId}</span>
+          </div>
+          {(task.departmentIds || []).map((deptId, idx) => {
+            const dept = departments.find(d => d.id === deptId);
+            return (
+              <span key={idx} className="bg-purple-50 text-purple-700 px-2 py-1 rounded w-fit text-[10px] truncate max-w-[100px]">
+                {dept?.name || deptId}
+              </span>
+            );
+          })}
         </div>
         <div className="text-[10px] text-slate-400 mt-1">
           بواسطة: {task.createdByName || 'Unknown'}
@@ -76,11 +90,26 @@ const TaskCard = ({ task, onMove, onEdit, onDelete }: { task: Task, onMove: (id:
 
 export default function TasksPage() {
   const { tasks, addTask, updateTask, deleteTask, updateTaskStatus } = useTasks();
+  const { users } = useUsers();
+  const { departments } = useDepartments();
   const { user } = useAuth();
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<any>(null);
   const [deletingTask, setDeletingTask] = useState<any>(null);
+  const [selectedOwner, setSelectedOwner] = useState<string>('all');
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
+
+  const filteredTasks = useMemo(() => {
+    let result = tasks;
+    if (selectedOwner !== 'all') {
+      result = result.filter(t => (t.owners || []).includes(selectedOwner) || t.owner === selectedOwner);
+    }
+    if (selectedDepartment !== 'all') {
+      result = result.filter(t => (t.departmentIds || []).includes(selectedDepartment));
+    }
+    return result;
+  }, [tasks, selectedOwner, selectedDepartment]);
 
   const handleAddTask = async (data: any) => {
     await addTask({
@@ -105,7 +134,7 @@ export default function TasksPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 md:h-[calc(100vh-100px)] flex flex-col">
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col">
       
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
         <div className="text-start">
@@ -115,30 +144,61 @@ export default function TasksPage() {
           </h1>
           <p className="text-slate-500" dir="rtl">كل شخص يحدد 3 أهم مهام له هذا الأسبوع.</p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
-          <Plus className="w-4 h-4" />
-          Add Task
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
+              <Filter className="w-4 h-4 text-slate-400 mr-2" />
+              <select 
+                value={selectedOwner}
+                onChange={(e) => setSelectedOwner(e.target.value)}
+                className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 outline-none w-28 md:w-40"
+              >
+                <option value="all">كل المنفذين</option>
+                {users.map(u => (
+                  <option key={u.id} value={u.name}>{u.name}</option>
+                ))}
+              </select>
+            </div>
+            
+            <div className="relative flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
+              <Filter className="w-4 h-4 text-slate-400 mr-2" />
+              <select 
+                value={selectedDepartment}
+                onChange={(e) => setSelectedDepartment(e.target.value)}
+                className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 outline-none w-28 md:w-40"
+              >
+                <option value="all">كل الأقسام</option>
+                {departments.map(dept => (
+                  <option key={dept.id} value={dept.id}>{dept.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
+            <Plus className="w-4 h-4" />
+            Add Task
+          </button>
+        </div>
       </div>
 
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-6 md:overflow-hidden pb-4">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-6 pb-4">
         {statuses.map((status) => (
-          <div key={status.name} className={clsx("rounded-2xl p-4 border border-slate-200/60 flex flex-col md:h-full", status.bg)}>
+          <div key={status.name} className={clsx("rounded-2xl p-4 border border-slate-200/60 flex flex-col", status.bg)}>
             <div className="flex items-center gap-2 mb-4 px-1">
               <status.icon className={clsx("w-5 h-5", status.color)} />
               <h3 className="font-bold text-slate-700">{status.name}</h3>
               <span className="ml-auto bg-white/60 text-slate-500 text-xs font-bold px-2 py-0.5 rounded-full">
-                {tasks.filter(t => t.status === status.name).length}
+                {filteredTasks.filter(t => t.status === status.name).length}
               </span>
             </div>
             
-            <div className="flex-1 md:overflow-y-auto pr-1 space-y-3 custom-scrollbar">
-              {tasks
+            <div className="flex-1 pr-1 space-y-3 custom-scrollbar">
+              {filteredTasks
                 .filter(t => t.status === status.name)
                 .map(task => (
-                  <TaskCard key={task.id} task={task} onMove={updateTaskStatus} onEdit={setEditingTask} onDelete={setDeletingTask} />
+                  <TaskCard key={task.id} task={task} departments={departments} onMove={updateTaskStatus} onEdit={setEditingTask} onDelete={setDeletingTask} />
                 ))}
-              {tasks.filter(t => t.status === status.name).length === 0 && (
+              {filteredTasks.filter(t => t.status === status.name).length === 0 && (
                 <div className="flex flex-col items-center justify-center py-10 text-slate-400 text-xs border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50" dir="rtl">
                   <CheckSquare className="w-8 h-8 text-slate-200 mb-2" />
                   لا توجد مهام

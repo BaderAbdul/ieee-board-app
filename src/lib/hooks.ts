@@ -2,12 +2,20 @@ import { useState, useEffect } from 'react';
 import { collection, query, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, orderBy, deleteDoc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
+export interface Department {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt?: any;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
   name: string;
   position: string;
   area: string;
+  areas?: string[];
   focus: string;
   status: string;
   role?: 'admin' | 'manager' | 'user'; // role for project management
@@ -33,8 +41,11 @@ export interface Project {
   description?: string;
   category?: string;
   target?: string;
-  goalId: string;
-  owner: string;
+  goalId?: string;
+  goalIds?: string[];
+  owner?: string;
+  owners?: string[];
+  departmentIds?: string[];
   deadline: string;
   progress: number;
   status: string;
@@ -47,12 +58,33 @@ export interface ProjectTask {
   id: string;
   projectId: string;
   title: string;
-  department: string;
+  department?: string;
+  departmentIds?: string[];
+  owners?: string[];
   deadline: string;
   status: 'To Do' | 'In Progress' | 'Review' | 'Done';
-  fileUrl?: string;
+  fileUrl?: string; // Legacy / file uploads
+  linkUrl?: string; // For link submissions
+  submissionType?: 'file' | 'link' | 'text';
+  submissionText?: string;
+  linkedTaskId?: string; // Task ID in the main Tasks board
   rating?: number; // 1-5 stars
   actualDeliveryDate?: string;
+  createdByEmail?: string;
+  createdByName?: string;
+  createdAt?: any;
+}
+
+export interface ProjectHandoff {
+  id: string;
+  projectId: string;
+  title: string;
+  fromDepartment: string;
+  toDepartment: string;
+  deadline: string;
+  status: 'Not Ready' | 'Ready for Handoff' | 'Received' | 'Accepted' | 'Needs Revision';
+  fileUrl?: string;
+  notes?: string;
   createdByEmail?: string;
   createdByName?: string;
   createdAt?: any;
@@ -62,7 +94,9 @@ export interface Task {
   id: string;
   title: string;
   projectId: string;
-  owner: string;
+  owner?: string;
+  owners?: string[];
+  departmentIds?: string[];
   status: 'To Do' | 'Doing' | 'Done' | 'Blocked';
   priority: 'High' | 'Medium' | 'Low';
   createdByEmail?: string;
@@ -112,6 +146,34 @@ export function useUsers() {
   };
 
   return { users, updateUserRole, deleteUser };
+}
+
+export function useDepartments() {
+  const [departments, setDepartments] = useState<Department[]>([]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'departments'), orderBy('name', 'asc'));
+    return onSnapshot(q, (snapshot) => {
+      setDepartments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Department)));
+    });
+  }, []);
+
+  const addDepartment = async (data: any) => {
+    await addDoc(collection(db, 'departments'), {
+      ...data,
+      createdAt: serverTimestamp(),
+    });
+  };
+
+  const updateDepartment = async (id: string, data: any) => {
+    await updateDoc(doc(db, 'departments', id), data);
+  };
+
+  const deleteDepartment = async (id: string) => {
+    await deleteDoc(doc(db, 'departments', id));
+  };
+
+  return { departments, addDepartment, updateDepartment, deleteDepartment };
 }
 
 export function useGoals() {
@@ -197,6 +259,37 @@ export function useProjectTasks(projectId?: string) {
   return { projectTasks, addProjectTask, updateProjectTask, deleteProjectTask };
 }
 
+export function useProjectHandoffs(projectId?: string) {
+  const [handoffs, setHandoffs] = useState<ProjectHandoff[]>([]);
+
+  useEffect(() => {
+    let q = query(collection(db, 'projectHandoffs'), orderBy('createdAt', 'desc'));
+    
+    return onSnapshot(q, (snapshot) => {
+      const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ProjectHandoff));
+      if (projectId) {
+        setHandoffs(items.filter(h => h.projectId === projectId));
+      } else {
+        setHandoffs(items);
+      }
+    });
+  }, [projectId]);
+
+  const addHandoff = async (data: Omit<ProjectHandoff, 'id' | 'createdAt'>) => {
+    await addDoc(collection(db, 'projectHandoffs'), { ...data, createdAt: serverTimestamp() });
+  };
+
+  const updateHandoff = async (id: string, data: Partial<ProjectHandoff>) => {
+    await updateDoc(doc(db, 'projectHandoffs', id), data);
+  };
+
+  const deleteHandoff = async (id: string) => {
+    await deleteDoc(doc(db, 'projectHandoffs', id));
+  };
+
+  return { handoffs, addHandoff, updateHandoff, deleteHandoff };
+}
+
 export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([]);
 
@@ -207,8 +300,9 @@ export function useTasks() {
     });
   }, []);
 
-  const addTask = async (data: Omit<Task, 'id' | 'createdAt'>) => {
-    await addDoc(collection(db, 'tasks'), { ...data, createdAt: serverTimestamp() });
+  const addTask = async (data: Omit<Task, 'id' | 'createdAt'>): Promise<string> => {
+    const docRef = await addDoc(collection(db, 'tasks'), { ...data, createdAt: serverTimestamp() });
+    return docRef.id;
   };
 
   const updateTask = async (id: string, data: Partial<Task>) => {
@@ -298,4 +392,34 @@ export function useIdeas() {
   };
 
   return { ideas, addIdea, toggleUpvoteIdea, updateIdeaStatus, updateIdea, deleteIdea };
+}
+
+export interface AppDocument {
+  id: string;
+  title: string;
+  url: string;
+  category: 'Handbook' | 'Template' | 'Policy' | 'Other';
+  createdByEmail?: string;
+  createdAt?: any;
+}
+
+export function useDocuments() {
+  const [documents, setDocuments] = useState<AppDocument[]>([]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'documents'), orderBy('createdAt', 'desc'));
+    return onSnapshot(q, (snapshot) => {
+      setDocuments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AppDocument)));
+    });
+  }, []);
+
+  const addDocument = async (data: Omit<AppDocument, 'id' | 'createdAt'>) => {
+    await addDoc(collection(db, 'documents'), { ...data, createdAt: serverTimestamp() });
+  };
+
+  const deleteDocument = async (id: string) => {
+    await deleteDoc(doc(db, 'documents', id));
+  };
+
+  return { documents, addDocument, deleteDocument };
 }
