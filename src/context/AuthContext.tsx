@@ -38,9 +38,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             email: currentUser.email || '',
             name: currentUser.displayName || 'Unknown',
             position: 'Member',
-            area: 'General',
-            focus: 'General',
+            area: 'قيد الانتظار',
+            focus: 'قيد الانتظار',
             status: 'green',
+            role: 'user',
             createdAt: serverTimestamp()
           };
           await setDoc(userRef, newProfile);

@@ -8,6 +8,7 @@ export interface Department {
   description?: string;
   icon?: string;
   color?: string;
+  type?: 'specialized' | 'administrative';
   createdAt?: any;
 }
 
@@ -20,7 +21,7 @@ export interface UserProfile {
   areas?: string[];
   focus: string;
   status: string;
-  role?: 'admin' | 'manager' | 'user'; // role for project management
+  role?: 'admin' | 'manager' | 'member' | 'user'; // role for project management
   createdAt?: any;
 }
 
@@ -40,17 +41,19 @@ export interface Goal {
 export interface Project {
   id: string;
   title: string;
-  description?: string;
-  category?: string;
-  target?: string;
+  description: string;
+  deadline: string;
+  progress: number;
+  status: string;
+  category: string;
   goalId?: string;
   goalIds?: string[];
   owner?: string;
   owners?: string[];
+  department?: string;
   departmentIds?: string[];
-  deadline: string;
-  progress: number;
-  status: string;
+  target: string;
+  isArchived?: boolean;
   createdByEmail?: string;
   createdByName?: string;
   createdAt?: any;
@@ -95,12 +98,15 @@ export interface ProjectHandoff {
 export interface Task {
   id: string;
   title: string;
+  description?: string;
+  deadline?: string;
   projectId: string;
   owner?: string;
   owners?: string[];
   departmentIds?: string[];
   status: 'To Do' | 'Doing' | 'Done' | 'Blocked';
   priority: 'High' | 'Medium' | 'Low';
+  isArchived?: boolean;
   createdByEmail?: string;
   createdByName?: string;
   createdAt?: any;
@@ -126,6 +132,35 @@ export interface Idea {
   upvotes: string[]; // array of user emails or IDs who upvoted
   createdByEmail: string;
   createdByName: string;
+  createdAt?: any;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  message: string;
+  type: 'welcome' | 'reward' | 'info';
+  targetUser?: string; // Optional user name/email if targeted (legacy)
+  targetUsers?: string[]; // Optional array of users
+  isActive: boolean;
+  gradient?: string; // e.g. "from-amber-400 to-orange-500"
+  icon?: string; // e.g. "Gift", "Trophy"
+  withConfetti?: boolean;
+  createdByEmail?: string;
+  createdByName?: string;
+  createdAt?: any;
+}
+
+export interface PointTransaction {
+  id: string;
+  userId: string; // The user receiving points
+  userName: string;
+  amount: number;
+  reason: string;
+  departmentId?: string; // NEW: The department context for the points
+  taskId?: string; // NEW: The specific task these points relate to
+  awardedByEmail: string;
+  awardedByName: string;
   createdAt?: any;
 }
 
@@ -355,6 +390,58 @@ export function useCheckins() {
   };
 
   return { checkins, addCheckin, updateCheckin, deleteCheckin };
+}
+
+export function useAnnouncements() {
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'announcements'), orderBy('createdAt', 'desc'));
+    return onSnapshot(q, (snapshot) => {
+      setAnnouncements(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Announcement)));
+    });
+  }, []);
+
+  const addAnnouncement = async (data: Omit<Announcement, 'id' | 'createdAt'>) => {
+    await addDoc(collection(db, 'announcements'), {
+      ...data,
+      createdAt: serverTimestamp()
+    });
+  };
+
+  const updateAnnouncement = async (id: string, data: Partial<Announcement>) => {
+    await updateDoc(doc(db, 'announcements', id), data);
+  };
+
+  const deleteAnnouncement = async (id: string) => {
+    await deleteDoc(doc(db, 'announcements', id));
+  };
+
+  return { announcements, addAnnouncement, updateAnnouncement, deleteAnnouncement };
+}
+
+export function usePoints() {
+  const [points, setPoints] = useState<PointTransaction[]>([]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'points_transactions'), orderBy('createdAt', 'desc'));
+    return onSnapshot(q, (snapshot) => {
+      setPoints(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PointTransaction)));
+    });
+  }, []);
+
+  const awardPoints = async (data: Omit<PointTransaction, 'id' | 'createdAt'>) => {
+    await addDoc(collection(db, 'points_transactions'), {
+      ...data,
+      createdAt: serverTimestamp()
+    });
+  };
+
+  const deletePoints = async (id: string) => {
+    await deleteDoc(doc(db, 'points_transactions', id));
+  };
+
+  return { points, awardPoints, deletePoints };
 }
 
 export function useIdeas() {

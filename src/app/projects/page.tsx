@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { Briefcase, Plus, Calendar, Edit, Trash2 } from 'lucide-react';
 import { useProjects, useDepartments } from '@/lib/hooks';
-import { AddProjectModal, ConfirmDeleteModal } from '@/components/Modals';
+import { AddProjectModal, ConfirmArchiveModal } from '@/components/Modals';
 import { useAuth } from '@/context/AuthContext';
+import { PendingApproval } from '@/components/PendingApproval';
 import Link from 'next/link';
 
 const StatusIndicator = ({ status }: { status: string }) => {
@@ -16,7 +17,11 @@ const StatusIndicator = ({ status }: { status: string }) => {
 export default function ProjectsPage() {
   const { projects, addProject, updateProject, deleteProject } = useProjects();
   const { departments } = useDepartments();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  
+  if (profile?.role === 'user') {
+    return <PendingApproval />;
+  }
   
   const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
   
@@ -41,14 +46,15 @@ export default function ProjectsPage() {
 
   const handleDeleteConfirm = async () => {
     if (deletingProject) {
-      await deleteProject(deletingProject.id);
+      await updateProject(deletingProject.id, { isArchived: true });
       setDeletingProject(null);
     }
   };
 
+  const activeProjects = projects.filter(p => !p.isArchived);
   const filteredProjects = selectedDepartment === 'all' 
-    ? projects 
-    : projects.filter(p => p.departmentIds?.includes(selectedDepartment));
+    ? activeProjects 
+    : activeProjects.filter(p => p.departmentIds?.includes(selectedDepartment));
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -60,7 +66,7 @@ export default function ProjectsPage() {
           </h1>
           <p className="text-slate-500" dir="rtl">الأشياء الكبيرة التي تحتاج لأكثر من مهمة أو أكثر من أسبوع لإنجازها.</p>
         </div>
-        {projects.length > 0 && (
+        {projects.length > 0 && profile?.role !== 'member' && (
           <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
             <Plus className="w-4 h-4" />
             New Project
@@ -88,15 +94,8 @@ export default function ProjectsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredProjects.map((project) => (
-          <div key={project.id} className="glass-card p-6 flex flex-col hover:border-[#00629B]/30 hover:shadow-md transition-all group relative">
-            <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white/80 backdrop-blur-sm p-1 rounded-lg border border-slate-100 shadow-sm z-10">
-              <button onClick={() => setEditingProject(project)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-100 rounded-md transition-colors">
-                <Edit className="w-4 h-4" />
-              </button>
-              <button onClick={() => setDeletingProject(project)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-slate-100 rounded-md transition-colors">
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
+          <div key={project.id} className="glass-card p-6 flex flex-col hover:border-[#00629B]/30 hover:shadow-md transition-all group relative h-full">
+
 
             <div className="flex justify-between items-start mb-4">
               <div className="flex gap-2 flex-wrap">
@@ -126,7 +125,19 @@ export default function ProjectsPage() {
                   </span>
                 )}
               </div>
-              <StatusIndicator status={project.status} />
+              <div className="flex items-center gap-2 shrink-0">
+                <StatusIndicator status={project.status} />
+                {profile?.role !== 'member' && (
+                  <div className="flex items-center gap-1 bg-slate-50 p-1 rounded border border-slate-100 shadow-sm shrink-0">
+                    <button onClick={() => setEditingProject(project)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-200 rounded transition-colors" title="تعديل">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setDeletingProject(project)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-100 rounded transition-colors" title="أرشفة">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
             
             <Link href={`/projects/details?id=${project.id}`}>
@@ -181,9 +192,11 @@ export default function ProjectsPage() {
             <Briefcase className="w-16 h-16 text-slate-200 mb-4" />
             <h3 className="text-xl font-bold text-slate-700 mb-2">لا توجد مشاريع حالياً</h3>
             <p className="text-slate-500 mb-4" dir="rtl">ابدأ بالتخطيط وإضافة مشاريع تخدم أهداف الفريق.</p>
-            <button onClick={() => setIsModalOpen(true)} className="bg-slate-100 text-slate-700 px-6 py-2 min-h-[44px] rounded-lg font-bold hover:bg-slate-200 transition-colors text-sm">
-              إضافة مشروع جديد
-            </button>
+            {profile?.role !== 'member' && (
+              <button onClick={() => setIsModalOpen(true)} className="bg-slate-100 text-slate-700 px-6 py-2 min-h-[44px] rounded-lg font-bold hover:bg-slate-200 transition-colors text-sm">
+                إضافة مشروع جديد
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -200,7 +213,7 @@ export default function ProjectsPage() {
       )}
 
       {deletingProject && (
-        <ConfirmDeleteModal
+        <ConfirmArchiveModal
           isOpen={!!deletingProject}
           onClose={() => setDeletingProject(null)}
           onConfirm={handleDeleteConfirm}

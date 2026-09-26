@@ -38,6 +38,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+@media (max-width: 767px) {
+  html {
+    font-size: 13.5px; /* Global scale down for mobile (~85% of desktop) */
+  }
+}
+
 /* Glassmorphism Utilities */
 .glass {
   @apply bg-white/70 backdrop-blur-md border border-white/40 shadow-sm;

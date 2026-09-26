@@ -14,7 +14,7 @@ const StatusIndicator = ({ status }: { status: string }) => {
 
 export default function GoalsPage() {
   const { goals, addGoal, updateGoal, deleteGoal } = useGoals();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<any>(null);
@@ -52,7 +52,7 @@ export default function GoalsPage() {
           </h1>
           <p className="text-slate-500" dir="rtl">أهداف النادي للربع الحالي (4-5 أهداف رئيسية فقط).</p>
         </div>
-        {goals.length > 0 && (
+        {goals.length > 0 && profile?.role !== 'member' && (
           <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
             <Plus className="w-4 h-4" />
             Add Goal
@@ -104,14 +104,16 @@ export default function GoalsPage() {
                 </div>
               </div>
               
-              <div className="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
-                <button onClick={() => setEditingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-blue-50 rounded-lg transition-colors">
-                  <Edit className="w-4 h-4" />
-                </button>
-                <button onClick={() => setDeletingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+              {profile?.role !== 'member' && (
+                <div className="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button onClick={() => setEditingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-blue-50 rounded-lg transition-colors">
+                    <Edit className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => setDeletingGoal(goal)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -121,9 +123,11 @@ export default function GoalsPage() {
             <Target className="w-16 h-16 text-slate-300 mb-4" />
             <h3 className="text-xl font-bold text-slate-700 mb-2">لا توجد أهداف حالياً</h3>
             <p className="text-sm text-slate-500 mb-6" dir="rtl">ابدأ بتحديد الأهداف الاستراتيجية للفريق للربع الحالي.</p>
-            <button onClick={() => setIsModalOpen(true)} className="bg-white shadow-sm border border-slate-200 text-slate-700 px-6 py-3 min-h-[44px] rounded-xl font-bold hover:bg-slate-50 transition-colors text-sm">
-              إضافة أول هدف
-            </button>
+            {profile?.role !== 'member' && (
+              <button onClick={() => setIsModalOpen(true)} className="bg-white shadow-sm border border-slate-200 text-slate-700 px-6 py-3 min-h-[44px] rounded-xl font-bold hover:bg-slate-50 transition-colors text-sm">
+                إضافة أول هدف
+              </button>
+            )}
           </div>
         )}
       </div>

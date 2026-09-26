@@ -26,7 +26,7 @@ function ProjectDetailsContent() {
 
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isHandoffModalOpen, setIsHandoffModalOpen] = useState(false);
-  const [taskFormData, setTaskFormData] = useState<{ title: string, departmentIds: string[], deadline: string, autoCreateTask: boolean }>({ title: '', departmentIds: [], deadline: '', autoCreateTask: false });
+  const [taskFormData, setTaskFormData] = useState<{ title: string, departmentIds: string[], deadline: string, autoCreateTask: boolean, linkedTaskId: string }>({ title: '', departmentIds: [], deadline: '', autoCreateTask: false, linkedTaskId: '' });
   const [showDepartmentsDropdown, setShowDepartmentsDropdown] = useState(false);
   
   const [submitDeliverableTaskId, setSubmitDeliverableTaskId] = useState<string | null>(null);
@@ -37,7 +37,7 @@ function ProjectDetailsContent() {
   const [rating, setRating] = useState(0);
 
   const { departments } = useDepartments();
-  const { addTask } = useTasks();
+  const { tasks, addTask } = useTasks();
 
   if (!project) {
     return <div className="text-center p-8">جاري التحميل...</div>;
@@ -46,9 +46,9 @@ function ProjectDetailsContent() {
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      let linkedTaskId = undefined;
+      let linkedTaskId = taskFormData.linkedTaskId || undefined;
       
-      if (taskFormData.autoCreateTask) {
+      if (!linkedTaskId && taskFormData.autoCreateTask) {
         linkedTaskId = await addTask({
           title: `تسليمة مشروع: ${project.title} - ${taskFormData.title}`,
           projectId: projectId,
@@ -72,7 +72,7 @@ function ProjectDetailsContent() {
       });
       toast.success('تم إضافة التسليمة بنجاح' + (taskFormData.autoCreateTask ? ' وتم إنشاء مهمة مرتبطة في لوحة المهام' : ''));
       setIsTaskModalOpen(false);
-      setTaskFormData({ title: '', departmentIds: [], deadline: '', autoCreateTask: false });
+      setTaskFormData({ title: '', departmentIds: [], deadline: '', autoCreateTask: false, linkedTaskId: '' });
     } catch (error) {
       toast.error('حدث خطأ أثناء الإضافة');
     }
@@ -387,6 +387,19 @@ function ProjectDetailsContent() {
               placeholder="مثال: هوية المشروع"
               value={taskFormData.title} onChange={e => setTaskFormData({...taskFormData, title: e.target.value})} />
           </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">ربط بمهمة موجودة (اختياري)</label>
+            <select 
+              className="w-full min-h-[44px] px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#00629B] outline-none"
+              value={taskFormData.linkedTaskId}
+              onChange={e => setTaskFormData({...taskFormData, linkedTaskId: e.target.value, autoCreateTask: e.target.value ? false : taskFormData.autoCreateTask})}
+            >
+              <option value="">-- بدون ربط (أو إنشاء جديد) --</option>
+              {tasks.filter(t => t.status !== 'Done').map(t => (
+                <option key={t.id} value={t.id}>{t.title} ({t.status})</option>
+              ))}
+            </select>
+          </div>
           {/* Departments Multi-select */}
           <div className="relative">
             <label className="block text-sm font-semibold text-slate-700 mb-1">الأقسام المسؤولة (يمكن اختيار أكثر من قسم)</label>
@@ -439,11 +452,12 @@ function ProjectDetailsContent() {
               value={taskFormData.deadline} onChange={e => setTaskFormData({...taskFormData, deadline: e.target.value})} />
           </div>
           
-          <label className="flex items-center gap-2 mt-4 cursor-pointer p-3 bg-blue-50 border border-blue-100 rounded-lg transition-colors hover:bg-blue-100">
+          <label className={`flex items-center gap-2 mt-4 cursor-pointer p-3 bg-blue-50 border border-blue-100 rounded-lg transition-colors hover:bg-blue-100 ${taskFormData.linkedTaskId ? 'opacity-50 pointer-events-none' : ''}`}>
             <input 
               type="checkbox" 
               className="w-5 h-5 text-[#00629B] rounded focus:ring-[#00629B]" 
               checked={taskFormData.autoCreateTask} 
+              disabled={!!taskFormData.linkedTaskId}
               onChange={e => setTaskFormData({...taskFormData, autoCreateTask: e.target.checked})} 
             />
             <span className="text-sm font-bold text-[#00629B]">

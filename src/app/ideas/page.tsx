@@ -1,16 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { useIdeas } from '@/lib/hooks';
+import { useIdeas, useDepartments } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
-import { Lightbulb, Plus, ThumbsUp, X, AlertCircle, CheckCircle2, Clock, Edit, Trash2 } from 'lucide-react';
+import { PendingApproval } from '@/components/PendingApproval';
 import { AddIdeaModal, ConfirmDeleteModal } from '@/components/Modals';
+import { Lightbulb, Plus, ThumbsUp, X, AlertCircle, CheckCircle2, Clock, Edit, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function IdeasPage() {
   const { ideas, addIdea, toggleUpvoteIdea, updateIdeaStatus, updateIdea, deleteIdea } = useIdeas();
-  const { user } = useAuth();
+  const { departments } = useDepartments();
+  const { user, profile } = useAuth();
   
+  if (profile?.role === 'user') {
+    return <PendingApproval />;
+  }
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filter, setFilter] = useState('All');
   

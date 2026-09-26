@@ -1,8 +1,8 @@
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
-import { useUsers, UserProfile, useDocuments, useDepartments } from '@/lib/hooks';
-import { Shield, ShieldAlert, Users, Trash2, FileText, Plus, Edit, LayoutGrid, Database, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
+import { useUsers, UserProfile, useDocuments, useDepartments, useTasks, useProjects } from '@/lib/hooks';
+import { Shield, ShieldAlert, Users, Trash2, FileText, Plus, Edit, LayoutGrid, Database, Copy, Check, ExternalLink, RefreshCw, Archive, RefreshCcw } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { ConfirmDeleteModal, AddDocumentModal, AddDepartmentModal, DynamicIcon } from '@/components/Modals';
@@ -12,6 +12,8 @@ export default function AdminPage() {
   const { users, updateUserRole, deleteUser } = useUsers();
   const { documents, addDocument, deleteDocument } = useDocuments();
   const { departments, addDepartment, updateDepartment, deleteDepartment } = useDepartments();
+  const { tasks, updateTask, deleteTask } = useTasks();
+  const { projects, updateProject, deleteProject } = useProjects();
   
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<UserProfile>>({});
@@ -89,8 +91,12 @@ export default function AdminPage() {
   const roles = [
     { value: 'admin', label: 'Admin (مدير نظام)' },
     { value: 'manager', label: 'Manager (قائد)' },
-    { value: 'user', label: 'User (عضو)' }
+    { value: 'member', label: 'Member (عضو)' },
+    { value: 'user', label: 'User (قيد الانتظار)' }
   ];
+
+  const archivedTasks = tasks.filter(t => t.isArchived);
+  const archivedProjects = projects.filter(p => p.isArchived);
 
   return (
     <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
@@ -377,7 +383,12 @@ export default function AdminPage() {
                   >
                     <DynamicIcon name={dept.icon} className="w-5 h-5" />
                   </div>
-                  <h3 className="font-bold text-slate-900 text-sm">{dept.name}</h3>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm">{dept.name}</h3>
+                    <p className="text-[10px] text-slate-500 font-medium mt-0.5">
+                      {dept.type === 'administrative' ? 'قسم إداري' : 'قسم تخصصي'}
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1">
                   <button 
@@ -447,72 +458,60 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* GOOGLE SHEETS 2-WAY SYNC SECTION */}
-      <div className="space-y-4 pt-4 border-t border-slate-200" dir="rtl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-              <Database className="w-6 h-6 text-green-600" />
-              المزامنة المزدوجة مع Google Sheets (2-Way Sync)
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">ربط كلي ومباشر بين قاعدة بيانات التطبيق وملف Google Sheets واحد موحد.</p>
-          </div>
-          
-          <button 
-            onClick={async () => {
-              setIsExportingSheets(true);
-              try {
-                const scriptRes = await fetch('/google-apps-script.js');
-                const scriptText = await scriptRes.text();
-                await navigator.clipboard.writeText(scriptText);
-                setCopiedScript(true);
-                toast.success('تم نسخ كود الربط الخاص بـ Apps Script 📋');
-                setTimeout(() => setCopiedScript(false), 3000);
-              } catch (e) {
-                toast.error('حدث خطأ أثناء نسخ الكود');
-              }
-              setIsExportingSheets(false);
-            }}
-            className="flex items-center justify-center gap-2 bg-green-600 text-white px-5 py-2.5 min-h-[44px] rounded-xl font-bold hover:bg-green-700 transition-colors shadow-sm text-sm shrink-0"
-          >
-            {copiedScript ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            {copiedScript ? 'تم نسخ كود الربط!' : 'نسخ كود Google Apps Script'}
-          </button>
+      {/* ARCHIVES SECTION */}
+      <div className="space-y-4 pt-4 border-t border-slate-200">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+            <Archive className="w-5 h-5 text-slate-500" />
+            الأرشيف (Archives)
+          </h2>
         </div>
-
-        <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200/80 rounded-2xl p-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white/80 p-4 rounded-xl border border-green-100 shadow-sm">
-              <span className="text-xs font-bold text-green-700 uppercase tracking-wider block mb-1">مسار الـ Webhook الخاص بموقعكم</span>
-              <code className="text-xs bg-slate-100 p-2 rounded block font-mono text-slate-700 break-all select-all">
-                https://ieeequ.web.app/api/sheets-sync
-              </code>
-            </div>
-            
-            <div className="bg-white/80 p-4 rounded-xl border border-green-100 shadow-sm">
-              <span className="text-xs font-bold text-green-700 uppercase tracking-wider block mb-1">طريقة التحديث</span>
-              <span className="text-sm font-semibold text-slate-800 flex items-center gap-1.5 mt-1">
-                <RefreshCw className="w-4 h-4 text-green-600" /> 
-                مزامنة فورية عند كل تعديل (Real-time)
-              </span>
-            </div>
-
-            <div className="bg-white/80 p-4 rounded-xl border border-green-100 shadow-sm">
-              <span className="text-xs font-bold text-green-700 uppercase tracking-wider block mb-1">التبويبات المدعومة</span>
-              <span className="text-xs font-medium text-slate-600 block mt-1">
-                المشاريع، المهام، التسليمات، الأعضاء، الأهداف، الأفكار، التشييك، الموارد.
-              </span>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Archived Projects */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h3 className="font-bold text-slate-700 mb-3 border-b border-slate-100 pb-2">المشاريع المؤرشفة ({archivedProjects.length})</h3>
+            <div className="space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
+              {archivedProjects.map(project => (
+                <div key={project.id} className="flex items-center justify-between bg-slate-50 p-2 rounded-lg border border-slate-100">
+                  <span className="font-semibold text-sm truncate" dir="rtl">{project.title}</span>
+                  <div className="flex gap-1">
+                    <button onClick={() => updateProject(project.id, { isArchived: false })} className="p-1.5 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded" title="استعادة">
+                      <RefreshCcw className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => { if(confirm('هل أنت متأكد من الحذف النهائي؟')) deleteProject(project.id); }} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded" title="حذف نهائي">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {archivedProjects.length === 0 && (
+                <div className="text-center text-xs text-slate-400 py-4">لا توجد مشاريع مؤرشفة</div>
+              )}
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-xl border border-green-200 space-y-3">
-            <h4 className="font-bold text-slate-900 text-base">خطوات التفعيل الفوري (لمرة واحدة فقط):</h4>
-            <ol className="list-decimal list-inside text-sm text-slate-700 space-y-2 leading-relaxed">
-              <li>افتح ملف **Google Sheets** الخاص بكم في جولد/Google Drive.</li>
-              <li>اضغط من القائمة العلوية على **إضافات (Extensions) ⬅️ Apps Script**.</li>
-              <li>امسح أي كود موجود داخل المحرر، ثم اضغط على زر **"نسخ كود Google Apps Script"** بالأعلى، والصق الكود كاملاً هناك.</li>
-              <li>احفظ الكود (أيقونة القرص 💾)، ثم اختر دالة <code className="bg-slate-100 px-1 py-0.5 rounded text-green-700 font-bold">setupTrigger</code> واضغط على **Run** لتفعيل المزامنة المباشرة!</li>
-            </ol>
+          {/* Archived Tasks */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h3 className="font-bold text-slate-700 mb-3 border-b border-slate-100 pb-2">المهام المؤرشفة ({archivedTasks.length})</h3>
+            <div className="space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
+              {archivedTasks.map(task => (
+                <div key={task.id} className="flex items-center justify-between bg-slate-50 p-2 rounded-lg border border-slate-100">
+                  <span className="font-semibold text-sm truncate" dir="rtl">{task.title}</span>
+                  <div className="flex gap-1">
+                    <button onClick={() => updateTask(task.id, { isArchived: false })} className="p-1.5 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded" title="استعادة">
+                      <RefreshCcw className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => { if(confirm('هل أنت متأكد من الحذف النهائي؟')) deleteTask(task.id); }} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded" title="حذف نهائي">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {archivedTasks.length === 0 && (
+                <div className="text-center text-xs text-slate-400 py-4">لا توجد مهام مؤرشفة</div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -533,6 +532,15 @@ export default function AdminPage() {
           onClose={() => setDeletingDocId(null)}
           onConfirm={handleDocDeleteConfirm}
           itemName="هذه الوثيقة"
+        />
+      )}
+
+      {deletingDeptId && (
+        <ConfirmDeleteModal
+          isOpen={!!deletingDeptId}
+          onClose={() => setDeletingDeptId(null)}
+          onConfirm={handleDeptDeleteConfirm}
+          itemName="هذا القسم"
         />
       )}
 

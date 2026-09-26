@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { X, AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { X, AlertTriangle, Trash2 } from 'lucide-react';
 import { useUsers, useGoals, useProjects, useDepartments } from '@/lib/hooks';
+import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
+import { useAuth } from '@/context/AuthContext';
 
 interface ModalProps {
   isOpen: boolean;
@@ -15,10 +17,10 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-sm" dir="rtl">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 shrink-0">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h2>
-          <button onClick={onClose} className="p-2 -mr-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-slate-100 shrink-0">
+          <h2 className="text-xl font-bold text-slate-900">{title}</h2>
+          <button onClick={onClose} className="p-2 -mr-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -71,8 +73,49 @@ export function ConfirmDeleteModal({ isOpen, onClose, onConfirm, itemName }: { i
   );
 }
 
-const inputClassName = "w-full min-h-[44px] px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00629B] focus:border-transparent transition-all";
-const labelClassName = "block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1";
+// Confirm Archive Modal
+export function ConfirmArchiveModal({ isOpen, onClose, onConfirm, itemName }: { isOpen: boolean, onClose: () => void, onConfirm: () => Promise<void>, itemName: string }) {
+  const [loading, setLoading] = useState(false);
+
+  const handleConfirm = async () => {
+    setLoading(true);
+    try {
+      await onConfirm();
+      toast.success('تمت الأرشفة بنجاح 📦');
+      onClose();
+    } catch (error) {
+      toast.error('حدث خطأ أثناء الأرشفة');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="تأكيد الأرشفة">
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 text-orange-600 bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg">
+          <AlertTriangle className="w-6 h-6 shrink-0" />
+          <p className="font-semibold">هل أنت متأكد من أرشفة "{itemName}"؟ سيتم إخفاؤه من القائمة ويمكنك استعادته من لوحة الإدارة.</p>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={onClose} disabled={loading} className="flex-1 px-4 py-2 min-h-[44px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+            إلغاء
+          </button>
+          <button onClick={handleConfirm} disabled={loading} className="flex-1 px-4 py-2 min-h-[44px] bg-orange-600 text-white font-bold rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+            {loading ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                جاري الأرشفة...
+              </>
+            ) : 'نعم، أرشف'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+const inputClassName = "w-full min-h-[44px] px-4 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00629B] focus:border-transparent transition-all";
+const labelClassName = "block text-sm font-bold text-slate-700 mb-1.5";
 
 // Goal Modal (Add / Edit)
 export function AddGoalModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
@@ -356,7 +399,7 @@ export function AddProjectModal({ isOpen, onClose, onSubmit, initialData }: { is
         </div>
 
         <div>
-          <label className={labelClassName}>الموعد النهائي (Deadline)</label>
+          <label className={labelClassName}>الموعد النهائي</label>
           <input required type="date" className={inputClassName} 
             value={formData.deadline} onChange={e => setFormData({...formData, deadline: e.target.value})} />
         </div>
@@ -381,15 +424,183 @@ export function AddProjectModal({ isOpen, onClose, onSubmit, initialData }: { is
   );
 }
 
+// Task Details Modal (Read-only view)
+export function TaskDetailsModal({ isOpen, onClose, task, departments, projects, users, onUpdateTask, currentUserRole, currentUserName }: { isOpen: boolean, onClose: () => void, task: any, departments: any[], projects: any[], users: any[], onUpdateTask?: (id: string, data: any) => Promise<void>, currentUserRole?: string, currentUserName?: string }) {
+  if (!task) return null;
+
+  const [linkInput, setLinkInput] = useState(task.submissionLink || '');
+  const [isSavingLink, setIsSavingLink] = useState(false);
+
+  useEffect(() => {
+    setLinkInput(task.submissionLink || '');
+  }, [task]);
+
+  const handleSaveLink = async () => {
+    if (onUpdateTask) {
+      setIsSavingLink(true);
+      try {
+        await onUpdateTask(task.id, { submissionLink: linkInput });
+        toast.success('تم حفظ الرابط بنجاح');
+      } catch (error) {
+        toast.error('حدث خطأ أثناء حفظ الرابط');
+      }
+      setIsSavingLink(false);
+    }
+  };
+
+  const handleRemoveOwner = async (ownerName: string) => {
+    if (onUpdateTask) {
+      const newOwners = (task.owners || (task.owner ? [task.owner] : [])).filter((o: string) => o !== ownerName);
+      try {
+        await onUpdateTask(task.id, { owners: newOwners, owner: newOwners.length > 0 ? newOwners[0] : null });
+        toast.success(`تمت إزالة ${ownerName} من المهمة`);
+      } catch (error) {
+        toast.error('حدث خطأ أثناء الإزالة');
+      }
+    }
+  };
+
+  const isAssignedToMe = (task.owners || []).includes(currentUserName) || task.owner === currentUserName;
+  const canEdit = currentUserRole === 'admin' || currentUserRole === 'leader' || isAssignedToMe;
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="تفاصيل المهمة">
+      <div className="space-y-6">
+        <div>
+          <h3 className="text-xl font-bold text-slate-900 mb-3">{task.title}</h3>
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <span className={clsx("text-xs font-bold px-3 py-1 rounded-md uppercase tracking-wider border", 
+              task.priority === 'High' ? 'text-red-600 bg-red-50 border-red-200' : 
+              task.priority === 'Medium' ? 'text-yellow-600 bg-yellow-50 border-yellow-200' : 
+              'text-slate-600 bg-slate-50 border-slate-200'
+            )}>
+              {task.priority}
+            </span>
+            <span className="text-xs font-bold px-3 py-1 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+              الحالة: {task.status}
+            </span>
+          </div>
+        </div>
+
+        {task.description && (
+          <div>
+            <h4 className="text-sm font-bold text-slate-700 mb-2">الوصف</h4>
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-sm text-slate-700 whitespace-pre-wrap">
+              {task.description}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <h4 className="text-sm font-bold text-slate-700 mb-2">المسؤولين</h4>
+            <div className="flex flex-wrap gap-2">
+              {(task.owners || (task.owner ? [task.owner] : [])).map((ownerName: string, idx: number) => {
+                const user = users.find(u => u.name === ownerName);
+                return (
+                  <div key={idx} className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 p-2 rounded-lg shadow-sm w-full">
+                    <span className="text-xs font-bold text-slate-700">{ownerName}</span>
+                    {canEdit && onUpdateTask && (
+                      <button onClick={() => handleRemoveOwner(ownerName)} className="text-slate-400 hover:text-red-500 transition-colors p-1" title="إزالة من المهمة">
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-sm font-bold text-slate-700 mb-2">المسار / القسم</h4>
+            <div className="flex flex-wrap gap-2">
+              {(task.departmentIds || []).map((deptId: string, idx: number) => {
+                const dept = departments.find(d => d.id === deptId);
+                return (
+                  <span key={idx} className="bg-purple-50 text-purple-700 text-xs font-bold px-3 py-2 rounded-lg border border-purple-100 w-full">
+                    {dept?.name || deptId}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          {task.projectId && (
+            <div>
+              <h4 className="text-sm font-bold text-slate-700 mb-2">المشروع المرتبط</h4>
+              <div className="bg-blue-50 p-2 rounded-lg border border-blue-100 text-xs font-bold text-blue-800 w-full flex items-center gap-2">
+                📁 {projects.find(p => p.id === task.projectId || p.title === task.projectId)?.title || task.projectId}
+              </div>
+            </div>
+          )}
+
+          {task.deadline && (
+            <div>
+              <h4 className="text-sm font-bold text-slate-700 mb-2">الموعد النهائي</h4>
+              <div className="bg-orange-50 p-2 rounded-lg border border-orange-100 text-xs font-bold text-orange-800 w-full flex items-center gap-2">
+                📅 {task.deadline}
+              </div>
+            </div>
+          )}
+
+          <div className="col-span-1 md:col-span-2">
+            <h4 className="text-sm font-bold text-slate-700 mb-2">رابط التسليم (Submission Link)</h4>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={linkInput}
+                onChange={(e) => setLinkInput(e.target.value)}
+                placeholder="ضع رابط التسليم هنا (يمكن وضع أكثر من رابط مفصولة بمسافة)"
+                disabled={!canEdit || isSavingLink}
+                className="flex-1 bg-slate-50 border border-slate-200 p-2 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-[#00629B]"
+              />
+              {canEdit && onUpdateTask && (
+                <button
+                  onClick={handleSaveLink}
+                  disabled={isSavingLink}
+                  className="px-4 py-2 bg-[#00629B] text-white text-sm font-bold rounded-lg hover:bg-[#005180] transition-colors disabled:opacity-50"
+                >
+                  {isSavingLink ? 'جاري الحفظ...' : 'حفظ'}
+                </button>
+              )}
+            </div>
+            {task.submissionLink && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {task.submissionLink.split(' ').map((link: string, i: number) => {
+                  if (!link.trim()) return null;
+                  const url = link.startsWith('http') ? link : `https://${link}`;
+                  return (
+                    <a key={i} href={url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded hover:underline break-all">
+                      {url}
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-slate-100 flex justify-end">
+          <button onClick={onClose} className="px-6 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg hover:bg-slate-200 transition-colors">
+            إغلاق
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // Task Modal (Add / Edit)
-export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
+export function AddTaskModal({ isOpen, onClose, onSubmit, initialData, onDelete }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any, onDelete?: () => void }) {
   const { users } = useUsers();
   const { projects } = useProjects();
   const { departments } = useDepartments();
+  const { profile } = useAuth();
+  const isMember = profile?.role === 'user' || profile?.role === 'member';
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<{
-    title: string; projectId: string; owners: string[]; departmentIds: string[]; priority: string; status: string;
-  }>({ title: '', projectId: '', owners: [], departmentIds: [], priority: 'Medium', status: 'To Do' });
+    title: string; description: string; deadline: string; projectId: string; owners: string[]; departmentIds: string[]; priority: string; status: string;
+  }>({ title: '', description: '', deadline: '', projectId: '', owners: [], departmentIds: [], priority: 'Medium', status: 'To Do' });
   
   const [showOwnersDropdown, setShowOwnersDropdown] = useState(false);
   const [showDepartmentsDropdown, setShowDepartmentsDropdown] = useState(false);
@@ -407,10 +618,20 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
       const projectExists = projects.some(p => p.title === initialData.projectId);
       setIsOtherProject(!projectExists && initialData.projectId !== '');
     } else {
-      setFormData({ title: '', projectId: '', owners: [], departmentIds: [], priority: 'Medium', status: 'To Do' });
+      const initialDepts = profile?.role === 'manager' ? (profile.areas || (profile.area ? [profile.area] : [])) : [];
+      setFormData({ title: '', description: '', deadline: '', projectId: '', owners: [], departmentIds: initialDepts, priority: 'Medium', status: 'To Do' });
       setIsOtherProject(false);
     }
-  }, [initialData, isOpen, projects]);
+  }, [initialData, isOpen, projects, profile]);
+
+  const filteredUsers = useMemo(() => {
+    if (profile?.role === 'admin') return users;
+    if (profile?.role === 'manager') {
+      const leaderDepts = profile.areas || (profile.area ? [profile.area] : []);
+      return users.filter((u: any) => (u.areas || (u.area ? [u.area] : [])).some((d: string) => leaderDepts.includes(d)) || u.id === profile.id);
+    }
+    return users;
+  }, [users, profile]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -449,8 +670,16 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
         <div>
           <label className={labelClassName}>عنوان المهمة</label>
           <input required type="text" className={inputClassName} 
+            disabled={isMember}
             placeholder="مثال: تصميم واجهة التسجيل للأعضاء الجدد"
             value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} />
+        </div>
+        <div>
+          <label className={labelClassName}>تفاصيل المهمة (اختياري)</label>
+          <textarea rows={2} className={inputClassName} 
+            disabled={isMember}
+            placeholder="أضف تفاصيل أكثر عن المهمة..."
+            value={formData.description || ''} onChange={e => setFormData({...formData, description: e.target.value})} />
         </div>
         <div>
           <label className={labelClassName}>المشروع التابعة له</label>
@@ -481,7 +710,7 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
         </div>
         {/* Owners Multi-select */}
         <div className="relative">
-          <label className={labelClassName}>المنفذون (Owners) - يمكن اختيار أكثر من منفذ</label>
+          <label className={labelClassName}>المنفذون - يمكن اختيار أكثر من منفذ</label>
           <div 
             className={`${inputClassName} min-h-[44px] flex items-center flex-wrap gap-1 cursor-pointer`}
             onClick={() => setShowOwnersDropdown(!showOwnersDropdown)}
@@ -493,7 +722,7 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
           </div>
           {showOwnersDropdown && (
             <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
-              {users.map(u => (
+              {filteredUsers.map((u: any) => (
                 <div 
                   key={u.id} 
                   className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer border-b border-slate-50 last:border-0"
@@ -509,7 +738,7 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
 
         {/* Departments Multi-select */}
         <div className="relative">
-          <label className={labelClassName}>الأقسام المسؤولة (Departments) - يمكن اختيار أكثر من قسم</label>
+          <label className={labelClassName}>الأقسام المسؤولة - يمكن اختيار أكثر من قسم</label>
           <div 
             className={`${inputClassName} min-h-[44px] flex items-center flex-wrap gap-1 cursor-pointer`}
             onClick={() => setShowDepartmentsDropdown(!showDepartmentsDropdown)}
@@ -536,6 +765,11 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
           )}
         </div>
         <div>
+          <label className={labelClassName}>الموعد النهائي (Deadline) (اختياري)</label>
+          <input type="date" className={inputClassName} 
+            value={formData.deadline || ''} onChange={e => setFormData({...formData, deadline: e.target.value})} />
+        </div>
+        <div>
           <label className={labelClassName}>الأولوية (Priority)</label>
           <select className={inputClassName}
             value={formData.priority} onChange={e => setFormData({...formData, priority: e.target.value})}>
@@ -544,14 +778,27 @@ export function AddTaskModal({ isOpen, onClose, onSubmit, initialData }: { isOpe
             <option value="Low">منخفضة (Low)</option>
           </select>
         </div>
-        <button type="submit" disabled={loading} className="w-full bg-[#00629B] text-white py-3 min-h-[44px] flex items-center justify-center gap-2 rounded-lg font-bold hover:bg-[#005180] transition-colors disabled:opacity-50 mt-4">
-          {loading ? (
-            <>
-              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              جاري الحفظ...
-            </>
-          ) : (initialData ? 'حفظ التعديلات' : 'إضافة المهمة')}
-        </button>
+        <div className="flex items-center gap-3 mt-4">
+          <button type="submit" disabled={loading} className="flex-1 bg-[#00629B] text-white py-3 min-h-[44px] flex items-center justify-center gap-2 rounded-lg font-bold hover:bg-[#005180] transition-colors disabled:opacity-50">
+            {loading ? (
+              <>
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                جاري الحفظ...
+              </>
+            ) : (initialData ? 'حفظ التعديلات' : 'إضافة المهمة')}
+          </button>
+          {initialData && onDelete && (
+            <button 
+              type="button" 
+              onClick={onDelete} 
+              disabled={loading}
+              className="px-4 py-3 min-h-[44px] flex items-center justify-center gap-2 bg-red-50 text-red-600 rounded-lg font-bold hover:bg-red-100 transition-colors disabled:opacity-50"
+              title="أرشفة المهمة"
+            >
+              <Trash2 className="w-5 h-5" />
+            </button>
+          )}
+        </div>
       </form>
     </Modal>
   );
@@ -770,16 +1017,16 @@ export const DynamicIcon = ({ name, className }: { name?: string, className?: st
 
 export function AddDepartmentModal({ isOpen, onClose, onSubmit, initialData }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => Promise<void>, initialData?: any }) {
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({ name: '', description: '', icon: 'LayoutGrid', color: 'purple' });
+  const [formData, setFormData] = useState({ name: '', description: '', icon: 'LayoutGrid', color: 'purple', type: 'specialized' });
 
   const availableIcons = ['LayoutGrid', 'Users', 'Code', 'Laptop', 'Camera', 'Brush', 'Megaphone', 'Globe', 'Cpu', 'Layers', 'Video', 'PenTool', 'Briefcase', 'Shield', 'Zap', 'Star'];
   const availableColors = ['blue', 'purple', 'green', 'orange', 'red', 'pink', 'teal'];
 
   useEffect(() => {
     if (initialData) {
-      setFormData({ ...initialData, icon: initialData.icon || 'LayoutGrid', color: initialData.color || 'purple' });
+      setFormData({ ...initialData, icon: initialData.icon || 'LayoutGrid', color: initialData.color || 'purple', type: initialData.type || 'specialized' });
     } else {
-      setFormData({ name: '', description: '', icon: 'LayoutGrid', color: 'purple' });
+      setFormData({ name: '', description: '', icon: 'LayoutGrid', color: 'purple', type: 'specialized' });
     }
   }, [initialData, isOpen]);
 
@@ -810,6 +1057,49 @@ export function AddDepartmentModal({ isOpen, onClose, onSubmit, initialData }: {
           <textarea rows={3} className="w-full min-h-[44px] px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00629B] focus:border-transparent transition-all" 
             placeholder="وصف مختصر لدور القسم..."
             value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">نوع القسم (لتصنيفه في صفحة الفريق)</label>
+          <select 
+            className="w-full min-h-[44px] px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00629B] focus:border-transparent transition-all"
+            value={formData.type}
+            onChange={e => setFormData({...formData, type: e.target.value})}
+          >
+            <option value="specialized">قسم تخصصي (Specialized)</option>
+            <option value="administrative">قسم إداري (Administrative)</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">اللون المميز</label>
+          <div className="flex flex-wrap gap-2">
+            {availableColors.map(c => (
+              <button 
+                key={c} 
+                type="button"
+                onClick={() => setFormData({...formData, color: c})}
+                className={`w-8 h-8 rounded-full border-2 transition-transform ${formData.color === c ? 'scale-110 border-slate-700 dark:border-slate-300' : 'border-transparent hover:scale-105'}`}
+                style={{ 
+                  backgroundColor: c === 'blue' ? '#3b82f6' : c === 'green' ? '#22c55e' : c === 'orange' ? '#f97316' : c === 'red' ? '#ef4444' : c === 'pink' ? '#ec4899' : c === 'teal' ? '#14b8a6' : '#a855f7'
+                }}
+              />
+            ))}
+          </div>
+        </div>
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">أيقونة القسم</label>
+          <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+            {availableIcons.map(iconName => (
+              <button 
+                key={iconName} 
+                type="button"
+                onClick={() => setFormData({...formData, icon: iconName})}
+                className={`p-2 rounded-lg transition-colors flex items-center justify-center min-h-[44px] min-w-[44px] ${formData.icon === iconName ? 'bg-blue-100 text-blue-700 border border-blue-200' : 'text-slate-600 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700 border border-transparent'}`}
+                title={iconName}
+              >
+                <DynamicIcon name={iconName} className="w-5 h-5" />
+              </button>
+            ))}
+          </div>
         </div>
         <button type="submit" disabled={loading} className="w-full bg-[#00629B] text-white py-3 min-h-[44px] flex items-center justify-center gap-2 rounded-lg font-bold hover:bg-[#005180] transition-colors disabled:opacity-50 mt-4">
           {loading ? (

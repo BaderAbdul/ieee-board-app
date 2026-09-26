@@ -1,22 +1,24 @@
 /**
- * IEEE Qassim Board - 2-Way Google Sheets Sync Script
+ * IEEE Qassim Board - Direct Firestore 2-Way Google Sheets Sync Script
  * 
  * Instructions:
  * 1. Open your Google Sheet.
  * 2. Click "Extensions" > "Apps Script".
  * 3. Delete any code in the editor, copy and paste this entire code.
- * 4. Replace WEB_APP_URL with your website's API endpoint:
- *    "https://ieeequ.web.app/api/sheets-sync"
- * 5. Click Save (Disk Icon) and click "Run > setupTrigger" once to activate live editing sync!
+ * 4. Click Save (Disk Icon).
+ * 5. Run "syncAllFromWebApp" to pull data from IEEE Board to Sheets.
+ * 6. Run "setupTrigger" once to activate live editing sync!
  */
 
-const WEB_APP_URL = "https://ieeequ.web.app/api/sheets-sync";
-const SECRET_KEY = "ieee-sheets-secret-2026";
+const PROJECT_ID = "ieee-managment-q";
+const API_KEY = "AIzaSyCDeqFvgXIECnDZAYuHx8EhzuSveEN8AL4";
+const BASE_URL = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
 
 // Map sheet tab names to Firestore collection names
 const TAB_MAP = {
   "المشاريع": "projects",
   "المهام والتسليمات": "projectTasks",
+  "المهام": "tasks",
   "تسليمات الأقسام": "handoffs",
   "الأعضاء والأقسام": "users",
   "الأهداف": "goals",
@@ -24,6 +26,55 @@ const TAB_MAP = {
   "التشييك الأسبوعي": "checkins",
   "الموارد": "documents"
 };
+
+/**
+ * Helper to parse Firestore REST API Document format into flat JS Object
+ */
+function parseFirestoreDoc(doc) {
+  var id = doc.name.split("/").pop();
+  var result = { id: id };
+  if (doc.fields) {
+    Object.keys(doc.fields).forEach(function(key) {
+      var valObj = doc.fields[key];
+      if (valObj.stringValue !== undefined) result[key] = valObj.stringValue;
+      else if (valObj.integerValue !== undefined) result[key] = Number(valObj.integerValue);
+      else if (valObj.doubleValue !== undefined) result[key] = Number(valObj.doubleValue);
+      else if (valObj.booleanValue !== undefined) result[key] = valObj.booleanValue;
+      else if (valObj.arrayValue !== undefined) {
+        var arr = (valObj.arrayValue.values || []).map(function(item) {
+          return item.stringValue || item.integerValue || item.doubleValue || JSON.stringify(item);
+        });
+        result[key] = arr.join(", ");
+      } else if (valObj.mapValue !== undefined) {
+        result[key] = JSON.stringify(valObj.mapValue);
+      } else {
+        result[key] = JSON.stringify(valObj);
+      }
+    });
+  }
+  return result;
+}
+
+/**
+ * Helper to encode JS Object into Firestore REST API fields format
+ */
+function encodeFirestoreFields(data) {
+  var fields = {};
+  Object.keys(data).forEach(function(key) {
+    if (key === 'id') return;
+    var val = data[key];
+    if (typeof val === 'boolean') {
+      fields[key] = { booleanValue: val };
+    } else if (typeof val === 'number') {
+      fields[key] = { doubleValue: val };
+    } else if (typeof val === 'object' && val !== null) {
+      fields[key] = { stringValue: JSON.stringify(val) };
+    } else {
+      fields[key] = { stringValue: String(val !== undefined && val !== null ? val : '') };
+    }
+  });
+  return { fields: fields };
+}
 
 /**
  * Triggered automatically whenever a user edits a cell in Google Sheets
@@ -51,29 +102,23 @@ function onEdit(e) {
   });
 
   if (!rowData.id) {
-    // Generate an ID if new row was typed
     rowData.id = "sheet_" + Date.now();
     sheet.getRange(rowIndex, 1).setValue(rowData.id);
   }
 
-  // Send update to IEEE Web App
-  const payload = {
-    action: "UPDATE",
-    collectionName: collectionName,
-    id: rowData.id,
-    data: rowData,
-    secretKey: SECRET_KEY
-  };
+  // Send update directly to Firestore REST API
+  const url = BASE_URL + "/" + collectionName + "/" + rowData.id + "?key=" + API_KEY;
+  const payload = encodeFirestoreFields(rowData);
 
   const options = {
-    method: "post",
+    method: "patch",
     contentType: "application/json",
     payload: JSON.stringify(payload),
     muteHttpExceptions: true
   };
 
   try {
-    UrlFetchApp.fetch(WEB_APP_URL, options);
+    UrlFetchApp.fetch(url, options);
   } catch (err) {
     Logger.log("Sync Error: " + err.toString());
   }
@@ -95,7 +140,7 @@ function setupTrigger() {
 }
 
 /**
- * Function to pull all data from the IEEE Web App and populate the Google Sheet tabs automatically
+ * Function to pull all data directly from Firestore and populate the Google Sheet tabs automatically
  */
 function syncAllFromWebApp() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -107,38 +152,36 @@ function syncAllFromWebApp() {
       sheet = ss.insertSheet(sheetName);
     }
 
-    const payload = {
-      action: "GET_ALL",
-      collectionName: collectionName,
-      secretKey: SECRET_KEY
-    };
+    const url = BASE_URL + "/" + collectionName + "?key=" + API_KEY + "&pageSize=300";
 
     const options = {
-      method: "post",
+      method: "get",
       contentType: "application/json",
-      payload: JSON.stringify(payload),
       muteHttpExceptions: true
     };
 
     try {
-      const response = UrlFetchApp.fetch(WEB_APP_URL, options);
+      const response = UrlFetchApp.fetch(url, options);
       const json = JSON.parse(response.getContentText());
 
-      if (json.success && json.items && json.items.length > 0) {
+      if (json.documents && json.documents.length > 0) {
+        const items = json.documents.map(parseFirestoreDoc);
         sheet.clear();
         
         // Extract headers
-        const keys = Object.keys(json.items[0]);
+        const allKeys = new Set();
+        items.forEach(item => Object.keys(item).forEach(k => allKeys.add(k)));
+        const keys = Array.from(allKeys);
+        
         sheet.appendRow(keys);
 
         // Format headers row
         sheet.getRange(1, 1, 1, keys.length).setFontWeight("bold").setBackground("#F1F5F9");
 
         // Add rows
-        json.items.forEach(item => {
+        items.forEach(item => {
           const row = keys.map(k => {
             const val = item[k];
-            if (typeof val === "object") return JSON.stringify(val);
             return val !== undefined && val !== null ? val : "";
           });
           sheet.appendRow(row);

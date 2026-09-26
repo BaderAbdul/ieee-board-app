@@ -2,14 +2,19 @@
 
 import { useState } from 'react';
 import { MessageSquare, Send, CheckCircle2, ArrowRight, ShieldAlert, Users, Edit, Trash2, X } from 'lucide-react';
-import { useCheckins } from '@/lib/hooks';
+import { useCheckins, useUsers } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { ConfirmDeleteModal } from '@/components/Modals';
+import { PendingApproval } from '@/components/PendingApproval';
 import toast from 'react-hot-toast';
 
 export default function CheckInPage() {
   const { checkins, addCheckin, updateCheckin, deleteCheckin } = useCheckins();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  
+  if (profile?.role === 'user') {
+    return <PendingApproval />;
+  }
   
   const [q1, setQ1] = useState('');
   const [q2, setQ2] = useState('');
@@ -181,24 +186,28 @@ export default function CheckInPage() {
             {checkins.map((checkin) => (
               <div key={checkin.id} className="glass-card p-5 border-l-4 border-l-[#00629B] group relative">
                 
-                <div className="absolute top-4 right-4 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center gap-1 bg-white/80 backdrop-blur-sm p-1 rounded-lg border border-slate-100 shadow-sm z-10">
-                  <button onClick={() => handleEditClick(checkin)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-100 rounded-md transition-colors">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => setDeletingCheckin(checkin)} className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-slate-100 rounded-md transition-colors">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
 
-                <div className="flex justify-between items-center mb-4">
+
+                <div className="flex justify-between items-start mb-4">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-[#00629B]">
                       {checkin.userName?.substring(0, 2).toUpperCase() || 'UN'}
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-800 text-sm">{checkin.userName}</h4>
-                      <p className="text-xs text-slate-400">{checkin.createdAt}</p>
+                      <p className="text-xs text-slate-400">
+                        {checkin.createdAt?.seconds ? new Date(checkin.createdAt.seconds * 1000).toLocaleDateString('ar-SA') : ''}
+                      </p>
                     </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-1 bg-slate-50 p-1 rounded border border-slate-100 shadow-sm shrink-0">
+                    <button onClick={() => handleEditClick(checkin)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-200 rounded transition-colors" title="تعديل">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setDeletingCheckin(checkin)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-100 rounded transition-colors" title="حذف">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
                 

@@ -1,12 +1,19 @@
 'use client';
 
-import { BookOpen, FileText, Download, ChevronLeft, Shield, Users, Target, Activity } from 'lucide-react';
+import { BookOpen, FileText, Download, ChevronLeft, Shield, Users, Target, Activity, ArrowLeftRightIcon, AlertTriangleIcon, LayoutDashboardIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { PendingApproval } from '@/components/PendingApproval';
 import { useDocuments } from '@/lib/hooks';
 
 export default function ResourcesPage() {
+  const { profile } = useAuth();
   const [activeSection, setActiveSection] = useState('intro');
   const { documents } = useDocuments();
+
+  if (profile?.role === 'user') {
+    return <PendingApproval />;
+  }
 
   const sections = [
     { id: 'intro', title: 'أهداف الدليل', icon: Target },
@@ -242,21 +249,3 @@ export default function ResourcesPage() {
   );
 }
 
-// Added icons that weren't in lucide-react initially but needed
-function ArrowLeftRightIcon(props: any) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
-  );
-}
-
-function AlertTriangleIcon(props: any) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-  );
-}
-
-function LayoutDashboardIcon(props: any) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-  );
-}
