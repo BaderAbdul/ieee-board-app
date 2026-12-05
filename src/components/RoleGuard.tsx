@@ -3,6 +3,7 @@
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { usePathname } from 'next/navigation';
+import { isApproved } from '@/lib/permissions';
 import { PendingApproval } from './PendingApproval';
 
 export function RoleGuard({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,7 @@ export function RoleGuard({ children }: { children: React.ReactNode }) {
   if (loading) return <>{children}</>;
 
   // Block access to everything except /profile for 'user' role (pending approval)
-  if (profile?.role === 'user' && pathname !== '/profile') {
+  if (!isApproved(profile) && pathname !== '/profile') {
     return <PendingApproval />;
   }
 

@@ -1,8 +1,143 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+    function signedIn() { return request.auth != null; }
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function approved() {
+      return signedIn() && profile().get('role', 'user') in ['admin', 'manager', 'member'];
+    }
+    function admin() { return signedIn() && profile().get('role', 'user') == 'admin'; }
+    function manager() { return signedIn() && profile().get('role', 'user') in ['admin', 'manager']; }
+    function assigned(data) {
+      return approved() && (data.get('owner', '') == profile().name ||
+        profile().name in data.get('owners', []));
+    }
+    function ownsByEmail(data) {
+      return approved() && data.get('userEmail', '') == request.auth.token.email;
+    }
+    function stringSize(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+    function listSize(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+    function safe(data) {
+      return stringSize(data, 'description', 100000) && stringSize(data, 'message', 100000) &&
+        stringSize(data, 'title', 500) && stringSize(data, 'name', 500) &&
+        stringSize(data, 'displayName', 500) && listSize(data, 'upvotes', 10000) &&
+        listSize(data, 'owners', 100) && listSize(data, 'departmentIds', 50) &&
+        listSize(data, 'fcmTokens', 50);
+    }
+    function recipient(data) {
+      return approved() && data.get('userIds', []).hasAny(['all', request.auth.uid]);
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || approved());
+      allow list: if approved();
+      allow create: if safe(request.resource.data) && (admin() ||
+        (signedIn() && request.auth.uid == uid &&
+         request.resource.data.role == 'user' &&
+         request.resource.data.email == request.auth.token.email &&
+         request.resource.data.position == 'Member' &&
+         request.resource.data.area == 'قيد الانتظار' &&
+         !request.resource.data.keys().hasAny(['areas'])));
+      // Assignment names, departments and roles are administrator-managed. A member
+      // can change their display name without changing who owns existing work.
+      allow update: if safe(request.resource.data) &&
+        request.resource.data.role in ['admin', 'manager', 'member', 'user'] &&
+        (admin() || (signedIn() && request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'fcmTokens'])));
+      allow delete: if admin();
+    }
+    match /tasks/{id} {
+      allow read: if approved();
+      allow create: if manager() && safe(request.resource.data);
+      allow delete: if manager();
+      allow update: if safe(request.resource.data) && (manager() ||
+        (assigned(resource.data) && resource.data.get('isArchived', false) != true &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'submissionLink']) &&
+         request.resource.data.status in ['To Do', 'Doing', 'Done', 'Blocked']));
+    }
+    match /projects/{id} {
+      allow read: if approved();
+      allow create, update: if manager() && safe(request.resource.data);
+      allow delete: if manager();
+    }
+    // Keep the existing collection names so no production data migration is required.
+    match /projectTasks/{id} {
+      allow read: if approved();
+      allow create: if manager() && safe(request.resource.data);
+      allow update: if safe(request.resource.data) && (manager() ||
+        (approved() && request.resource.data.status == 'Review' &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+           'submissionType', 'linkUrl', 'submissionText', 'fileUrl', 'status', 'actualDeliveryDate'
+         ])));
+      allow delete: if manager();
+    }
+    match /projectHandoffs/{id} {
+      allow read: if approved();
+      allow create, update: if manager() && safe(request.resource.data);
+      allow delete: if manager();
+    }
+    match /checkins/{id} {
+      allow read: if approved();
+      allow create: if ownsByEmail(request.resource.data) && safe(request.resource.data);
+      allow update: if safe(request.resource.data) && (manager() ||
+        (ownsByEmail(resource.data) && request.resource.data.userEmail == resource.data.userEmail));
+      allow delete: if manager() || ownsByEmail(resource.data);
+    }
+    match /points_transactions/{id} {
+      allow read: if approved();
+      allow create, update: if manager() && safe(request.resource.data);
+      allow delete: if manager();
+    }
+    match /announcements/{id} {
+      allow read: if approved();
+      allow create, update: if admin() && safe(request.resource.data);
+      allow delete: if admin();
+    }
+    match /documents/{id} {
+      allow read: if approved();
+      allow create, update: if admin() && safe(request.resource.data);
+      allow delete: if admin();
+    }
+    match /events/{id} {
+      allow read: if approved();
+      allow create, update: if manager() && safe(request.resource.data);
+      allow delete: if manager();
+    }
+    match /departments/{id} {
+      allow read: if approved();
+      allow create, update: if admin() && safe(request.resource.data);
+      allow delete: if admin();
+    }
+    match /goals/{id} {
+      allow read: if approved();
+      allow create, update: if manager() && safe(request.resource.data);
+      allow delete: if manager();
+    }
+    match /ideas/{id} {
+      allow read: if approved();
+      allow create: if approved() && safe(request.resource.data) &&
+        request.resource.data.createdByEmail == request.auth.token.email &&
+        request.resource.data.status == 'New' && request.resource.data.upvotes == [];
+      allow update: if approved() && safe(request.resource.data) && (admin() ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes']) &&
+         request.resource.data.upvotes.toSet().difference(resource.data.upvotes.toSet()).hasOnly([request.auth.token.email]) &&
+         resource.data.upvotes.toSet().difference(request.resource.data.upvotes.toSet()).hasOnly([request.auth.token.email])));
+      allow delete: if admin();
+    }
+    match /notifications/{id} {
+      allow read: if recipient(resource.data);
+      allow create: if manager() && safe(request.resource.data) && request.resource.data.readBy == [];
+      allow update: if recipient(resource.data) && safe(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']) &&
+        request.resource.data.readBy is list && request.resource.data.readBy.size() <= 10000 &&
+        request.resource.data.readBy.toSet() == resource.data.readBy.toSet().union([request.auth.uid].toSet());
+      allow delete: if admin();
     }
   }
 }

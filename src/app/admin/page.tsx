@@ -1,19 +1,21 @@
 'use client';
 
+import type { Department } from '@/lib/hooks';
+
 import { useAuth } from '@/context/AuthContext';
 import { useUsers, UserProfile, useDocuments, useDepartments, useTasks, useProjects } from '@/lib/hooks';
-import { Shield, ShieldAlert, Users, Trash2, FileText, Plus, Edit, LayoutGrid, Database, Copy, Check, ExternalLink, RefreshCw, Archive, RefreshCcw } from 'lucide-react';
+import { Shield, ShieldAlert, Users, Trash2, FileText, Plus, Edit } from 'lucide-react';
 import { useState } from 'react';
-import toast from 'react-hot-toast';
+import { ArchiveManager } from '@/components/ArchiveManager';
 import { ConfirmDeleteModal, AddDocumentModal, AddDepartmentModal, DynamicIcon } from '@/components/Modals';
 
 export default function AdminPage() {
-  const { user, profile } = useAuth();
+  const { profile } = useAuth();
   const { users, updateUserRole, deleteUser } = useUsers();
   const { documents, addDocument, deleteDocument } = useDocuments();
   const { departments, addDepartment, updateDepartment, deleteDepartment } = useDepartments();
-  const { tasks, updateTask, deleteTask } = useTasks();
-  const { projects, updateProject, deleteProject } = useProjects();
+  const { tasks, loading: tasksLoading, error: tasksError, updateTask, deleteTask } = useTasks();
+  const { projects, loading: projectsLoading, error: projectsError, updateProject, deleteProject } = useProjects();
   
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<UserProfile>>({});
@@ -22,21 +24,18 @@ export default function AdminPage() {
   const [deletingDocId, setDeletingDocId] = useState<string | null>(null);
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   
-  const [editingDeptId, setEditingDeptId] = useState<any>(null);
+  const [editingDeptId, setEditingDeptId] = useState<Department | null>(null);
   const [deletingDeptId, setDeletingDeptId] = useState<string | null>(null);
   const [isDeptModalOpen, setIsDeptModalOpen] = useState(false);
 
-  const [copiedScript, setCopiedScript] = useState(false);
-  const [isExportingSheets, setIsExportingSheets] = useState(false);
-
   // Allow main admin email OR anyone with role 'admin'
-  const isAdmin = user?.email === 'ebaderabdul@gmail.com' || profile?.role === 'admin';
+  const isAdmin = profile?.role === 'admin';
 
   if (!isAdmin) {
     return (
       <div className="flex flex-col items-center justify-center h-[70vh] space-y-4">
         <ShieldAlert className="w-16 h-16 text-red-500" />
-        <h1 className="text-2xl font-bold text-slate-900">Access Denied</h1>
+        <h1 className="ui-title text-2xl font-bold text-slate-900">Access Denied</h1>
         <p className="text-slate-500" dir="rtl">عذراً، هذه الصفحة مخصصة لمدراء النظام فقط.</p>
       </div>
     );
@@ -80,7 +79,7 @@ export default function AdminPage() {
     }
   };
 
-  const handleEditDept = async (data: any) => {
+  const handleEditDept = async (data: Omit<Department, 'id' | 'createdAt'>) => {
     if (editingDeptId) {
       await updateDepartment(editingDeptId.id, data);
       setEditingDeptId(null);
@@ -95,8 +94,6 @@ export default function AdminPage() {
     { value: 'user', label: 'User (قيد الانتظار)' }
   ];
 
-  const archivedTasks = tasks.filter(t => t.isArchived);
-  const archivedProjects = projects.filter(p => p.isArchived);
 
   return (
     <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
@@ -104,7 +101,7 @@ export default function AdminPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="text-start">
           <div className="flex items-center flex-wrap gap-4 mb-2">
-            <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-3">
+            <h1 className="ui-title text-3xl font-bold text-slate-900 flex items-center gap-3">
               <Shield className="w-8 h-8 text-red-600" />
               Admin Dashboard
             </h1>
@@ -186,7 +183,7 @@ export default function AdminPage() {
                       {editingId === u.id ? (
                         <select 
                           value={editForm.role || 'user'} 
-                          onChange={(e) => setEditForm({...editForm, role: e.target.value as any})}
+                          onChange={(e) => setEditForm({...editForm, role: e.target.value as UserProfile['role']})}
                           className="border border-slate-300 rounded px-2 py-1 w-full min-h-[40px] text-sm font-medium text-blue-600"
                         >
                           {roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
@@ -209,7 +206,7 @@ export default function AdminPage() {
                           <option value="red">Red</option>
                         </select>
                       ) : (
-                        <div className={`w-3 h-3 rounded-full shadow-sm ${u.status === 'green' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]' : u.status === 'yellow' ? 'bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.5)]' : 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]'}`}></div>
+                        <div className={`w-3 h-3 rounded-full shadow-sm ${u.status === 'green' ? 'bg-green-500 ' : u.status === 'yellow' ? 'bg-yellow-400 ' : 'bg-red-500 '}`}></div>
                       )}
                     </td>
                     <td className="px-4 py-4 min-w-[150px]">
@@ -319,7 +316,7 @@ export default function AdminPage() {
                       {editingId === u.id ? (
                         <select 
                           value={editForm.role || 'user'} 
-                          onChange={(e) => setEditForm({...editForm, role: e.target.value as any})}
+                          onChange={(e) => setEditForm({...editForm, role: e.target.value as UserProfile['role']})}
                           className="border border-slate-300 rounded px-2 py-1 w-full min-h-[40px] text-xs font-bold text-blue-600"
                         >
                           {roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
@@ -362,7 +359,7 @@ export default function AdminPage() {
           <h2 className="text-xl font-bold text-slate-800">إدارة الأقسام (Departments)</h2>
           <button 
             onClick={() => { setEditingDeptId(null); setIsDeptModalOpen(true); }}
-            className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm text-sm"
+            className="ui-button ui-button-primary text-sm"
           >
             <Plus className="w-4 h-4" />
             إضافة قسم
@@ -377,8 +374,8 @@ export default function AdminPage() {
                   <div 
                     className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" 
                     style={{ 
-                      backgroundColor: dept.color === 'blue' ? '#eff6ff' : dept.color === 'green' ? '#f0fdf4' : dept.color === 'orange' ? '#fff7ed' : dept.color === 'red' ? '#fef2f2' : dept.color === 'pink' ? '#fdf2f8' : dept.color === 'teal' ? '#f0fdfa' : '#faf5ff',
-                      color: dept.color === 'blue' ? '#3b82f6' : dept.color === 'green' ? '#22c55e' : dept.color === 'orange' ? '#f97316' : dept.color === 'red' ? '#ef4444' : dept.color === 'pink' ? '#ec4899' : dept.color === 'teal' ? '#14b8a6' : '#a855f7'
+                      backgroundColor: dept.color === 'blue' ? 'var(--department-blue-bg, #eff6ff)' : dept.color === 'green' ? 'var(--department-green-bg, #f0fdf4)' : dept.color === 'orange' ? 'var(--department-orange-bg, #fff7ed)' : dept.color === 'red' ? 'var(--department-red-bg, #fef2f2)' : dept.color === 'pink' ? 'var(--department-pink-bg, #fdf2f8)' : dept.color === 'teal' ? 'var(--department-teal-bg, #f0fdfa)' : 'var(--department-purple-bg, #faf5ff)',
+                      color: dept.color === 'blue' ? 'var(--department-blue-text, #3b82f6)' : dept.color === 'green' ? 'var(--department-green-text, #22c55e)' : dept.color === 'orange' ? 'var(--department-orange-text, #f97316)' : dept.color === 'red' ? 'var(--department-red-text, #ef4444)' : dept.color === 'pink' ? 'var(--department-pink-text, #ec4899)' : dept.color === 'teal' ? 'var(--department-teal-text, #14b8a6)' : 'var(--department-purple-text, #a855f7)'
                     }}
                   >
                     <DynamicIcon name={dept.icon} className="w-5 h-5" />
@@ -406,6 +403,7 @@ export default function AdminPage() {
                 </div>
               </div>
               {dept.description && <p className="text-xs text-slate-500 line-clamp-2">{dept.description}</p>}
+              <p className="text-xs text-slate-500">{dept.showInLeaderboard === false ? 'مخفي من لائحة المتصدرين' : 'ظاهر في لائحة المتصدرين'}</p>
             </div>
           ))}
           {departments.length === 0 && (
@@ -422,7 +420,7 @@ export default function AdminPage() {
           <h2 className="text-xl font-bold text-slate-800">إدارة الوثائق والمراجع</h2>
           <button 
             onClick={() => setIsDocModalOpen(true)}
-            className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm text-sm"
+            className="ui-button ui-button-primary text-sm"
           >
             <Plus className="w-4 h-4" />
             إضافة وثيقة
@@ -458,63 +456,10 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* ARCHIVES SECTION */}
-      <div className="space-y-4 pt-4 border-t border-slate-200">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <Archive className="w-5 h-5 text-slate-500" />
-            الأرشيف (Archives)
-          </h2>
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Archived Projects */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <h3 className="font-bold text-slate-700 mb-3 border-b border-slate-100 pb-2">المشاريع المؤرشفة ({archivedProjects.length})</h3>
-            <div className="space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
-              {archivedProjects.map(project => (
-                <div key={project.id} className="flex items-center justify-between bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  <span className="font-semibold text-sm truncate" dir="rtl">{project.title}</span>
-                  <div className="flex gap-1">
-                    <button onClick={() => updateProject(project.id, { isArchived: false })} className="p-1.5 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded" title="استعادة">
-                      <RefreshCcw className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => { if(confirm('هل أنت متأكد من الحذف النهائي؟')) deleteProject(project.id); }} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded" title="حذف نهائي">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-              {archivedProjects.length === 0 && (
-                <div className="text-center text-xs text-slate-400 py-4">لا توجد مشاريع مؤرشفة</div>
-              )}
-            </div>
-          </div>
-
-          {/* Archived Tasks */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <h3 className="font-bold text-slate-700 mb-3 border-b border-slate-100 pb-2">المهام المؤرشفة ({archivedTasks.length})</h3>
-            <div className="space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
-              {archivedTasks.map(task => (
-                <div key={task.id} className="flex items-center justify-between bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  <span className="font-semibold text-sm truncate" dir="rtl">{task.title}</span>
-                  <div className="flex gap-1">
-                    <button onClick={() => updateTask(task.id, { isArchived: false })} className="p-1.5 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded" title="استعادة">
-                      <RefreshCcw className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => { if(confirm('هل أنت متأكد من الحذف النهائي؟')) deleteTask(task.id); }} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded" title="حذف نهائي">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-              {archivedTasks.length === 0 && (
-                <div className="text-center text-xs text-slate-400 py-4">لا توجد مهام مؤرشفة</div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <ArchiveManager tasks={tasks} projects={projects} departments={departments}
+        loading={tasksLoading || projectsLoading} error={tasksError || projectsError}
+        onRestore={entry => entry.type === 'project' ? updateProject(entry.id, { isArchived: false }) : updateTask(entry.id, { isArchived: false })}
+        onDelete={entry => entry.type === 'project' ? deleteProject(entry.id) : deleteTask(entry.id)} />
 
       {/* MODALS */}
       {deletingUser && (
@@ -554,7 +499,7 @@ export default function AdminPage() {
         isOpen={isDeptModalOpen}
         onClose={() => setIsDeptModalOpen(false)}
         onSubmit={editingDeptId ? handleEditDept : addDepartment}
-        initialData={editingDeptId}
+        initialData={editingDeptId || undefined}
       />
     </div>
   );

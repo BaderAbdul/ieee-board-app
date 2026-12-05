@@ -1,26 +1,36 @@
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
-import { useTasks, useProjects, usePoints } from '@/lib/hooks';
-import { LogOut, UserCircle, CheckSquare, Briefcase, Edit2, Check, X, Star, Award, TrendingUp } from 'lucide-react';
+import { useTasks, useProjects, usePoints, useAnnouncements } from '@/lib/hooks';
+import { LogOut, CheckSquare, Briefcase, Edit2, Check, X, Star } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { RecognitionCard } from '@/components/RecognitionCard';
+import { matchesAnnouncementAudience } from '@/lib/announcements';
 import { updateProfile as updateAuthProfile } from 'firebase/auth';
-import { doc, updateDoc, collection, getDocs, writeBatch } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import toast from 'react-hot-toast';
+import { isAssignedTo } from '@/lib/permissions';
+import { taskLink, projectLink } from '@/lib/links';
 
 export default function ProfilePage() {
   const { user, profile, logout } = useAuth();
   const { tasks } = useTasks();
   const { projects } = useProjects();
+  const { announcements, loading: loadingRecognition, error: recognitionError } = useAnnouncements();
+  const recognitions = announcements.filter(announcement => announcement.type === 'reward' && matchesAnnouncementAudience(announcement, profile));
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id.startsWith('recognition-')) document.getElementById(id)?.scrollIntoView({ block: 'start' });
+  }, [announcements]);
 
-  const userTasks = tasks.filter(t => t.owner === user?.displayName);
-  const userProjects = projects.filter(p => p.owner === user?.displayName);
+  const userTasks = tasks.filter(t => isAssignedTo(t, profile?.name));
+  const userProjects = projects.filter(p => !p.isArchived && isAssignedTo(p, profile?.name));
 
   const { points } = usePoints();
   const userPoints = points.filter(p => p.userId === profile?.id);
-  
+
   // Calculate points by department
   const departmentBreakdown = userPoints.reduce((acc, p) => {
     const dept = p.departmentId || 'عام';
@@ -36,93 +46,11 @@ export default function ProfilePage() {
     if (!newName.trim() || !user) return;
     setIsSaving(true);
     try {
-      const oldName = user.displayName || profile?.name || '';
       const finalName = newName.trim();
-      
+      await updateDoc(doc(db, 'users', user.uid), { displayName: finalName });
       await updateAuthProfile(user, { displayName: finalName });
-      const userRef = doc(db, 'users', user.uid);
-      await updateDoc(userRef, { name: finalName });
-
-      // Update all collections where the user is referenced by name
-      if (oldName && oldName !== finalName) {
-        const batch = writeBatch(db);
-        
-        // 1. Tasks
-        const tasksSnap = await getDocs(collection(db, 'tasks'));
-        tasksSnap.forEach(docSnap => {
-          const data = docSnap.data();
-          let changed = false;
-          let updatedOwners = data.owners || [];
-          let updatedOwner = data.owner;
-          
-          if (updatedOwner === oldName) {
-            updatedOwner = finalName;
-            changed = true;
-          }
-          if (updatedOwners.includes(oldName)) {
-            updatedOwners = updatedOwners.map((o: string) => o === oldName ? finalName : o);
-            changed = true;
-          }
-          if (changed) {
-            batch.update(docSnap.ref, { owner: updatedOwner || null, owners: updatedOwners });
-          }
-        });
-
-        // 2. Project Tasks
-        const pTasksSnap = await getDocs(collection(db, 'project_tasks'));
-        pTasksSnap.forEach(docSnap => {
-          const data = docSnap.data();
-          if (data.owners && data.owners.includes(oldName)) {
-            const updatedOwners = data.owners.map((o: string) => o === oldName ? finalName : o);
-            batch.update(docSnap.ref, { owners: updatedOwners });
-          }
-        });
-
-        // 3. Projects
-        const projectsSnap = await getDocs(collection(db, 'projects'));
-        projectsSnap.forEach(docSnap => {
-          const data = docSnap.data();
-          let changed = false;
-          let updatedOwners = data.owners || [];
-          let updatedOwner = data.owner;
-          
-          if (updatedOwner === oldName) {
-            updatedOwner = finalName;
-            changed = true;
-          }
-          if (updatedOwners.includes(oldName)) {
-            updatedOwners = updatedOwners.map((o: string) => o === oldName ? finalName : o);
-            changed = true;
-          }
-          if (changed) {
-            batch.update(docSnap.ref, { owner: updatedOwner || null, owners: updatedOwners });
-          }
-        });
-
-        // 4. Goals
-        const goalsSnap = await getDocs(collection(db, 'goals'));
-        goalsSnap.forEach(docSnap => {
-          const data = docSnap.data();
-          if (data.owner === oldName) {
-            batch.update(docSnap.ref, { owner: finalName });
-          }
-        });
-
-        // 5. Check-ins
-        const checkinsSnap = await getDocs(collection(db, 'checkins'));
-        checkinsSnap.forEach(docSnap => {
-          const data = docSnap.data();
-          if (data.userName === oldName) {
-            batch.update(docSnap.ref, { userName: finalName });
-          }
-        });
-
-        await batch.commit();
-      }
-
-      toast.success('تم تحديث الاسم بنجاح في جميع السجلات');
+      toast.success('تم تحديث اسم العرض بنجاح');
       setIsEditingName(false);
-      window.location.reload();
     } catch (error) {
       console.error(error);
       toast.error('حدث خطأ أثناء تحديث الاسم');
@@ -133,30 +61,30 @@ export default function ProfilePage() {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12" dir="rtl">
       {/* Profile Header */}
-      <div className="bg-white rounded-2xl p-6 md:p-8 border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-400 via-[#00629B] to-emerald-400"></div>
-        
+      <div className="ui-surface p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-[#00629B]"></div>
+
         <div className="text-center md:text-right">
           {isEditingName ? (
             <div className="flex items-center gap-2 mb-2">
-              <input 
-                type="text" 
-                value={newName} 
+              <input
+                type="text" aria-label="اسم العرض"
+                value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="text-2xl font-bold text-slate-900 border-b-2 border-[#00629B] focus:outline-none bg-slate-50 px-2 py-1 rounded"
+                className="min-w-0 w-full text-xl sm:text-2xl font-bold text-slate-900 border-b-2 border-[#00629B] focus:outline-none bg-slate-50 px-2 py-1 rounded"
                 autoFocus
               />
-              <button onClick={handleSaveName} disabled={isSaving} className="p-1.5 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors">
+              <button aria-label="حفظ اسم العرض" onClick={handleSaveName} disabled={isSaving} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-1.5 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors">
                 <Check className="w-5 h-5" />
               </button>
-              <button onClick={() => { setIsEditingName(false); setNewName(user?.displayName || profile?.name || ''); }} disabled={isSaving} className="p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors">
+              <button aria-label="إلغاء تعديل الاسم" onClick={() => { setIsEditingName(false); setNewName(user?.displayName || profile?.name || ''); }} disabled={isSaving} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
           ) : (
-            <h1 className="text-3xl font-bold text-slate-900 mb-1 flex items-center justify-center md:justify-start gap-3">
+            <h1 className="ui-title mb-1 flex items-center justify-center md:justify-start gap-3">
               {user?.displayName || profile?.name || 'User'}
-              <button onClick={() => setIsEditingName(true)} className="text-slate-400 hover:text-[#00629B] transition-colors p-1">
+              <button aria-label="تعديل اسم العرض" onClick={() => setIsEditingName(true)} className="text-slate-400 hover:text-[#00629B] transition-colors p-1 min-w-[44px] min-h-[44px] flex items-center justify-center">
                 <Edit2 className="w-4 h-4" />
               </button>
             </h1>
@@ -178,7 +106,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <button 
+        <button
           onClick={logout}
           className="flex items-center gap-2 px-6 py-3 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100 transition-colors shadow-sm mt-4 md:mt-0"
         >
@@ -188,19 +116,20 @@ export default function ProfilePage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
+
         {/* User's Tasks */}
         <div className="space-y-4">
           <div className="flex items-center gap-2 mb-4">
             <CheckSquare className="w-6 h-6 text-[#00629B]" />
             <h2 className="text-xl font-bold text-slate-800">مهامي ({userTasks.length})</h2>
           </div>
-          
+
           <div className="space-y-3">
             {userTasks.length > 0 ? userTasks.map(task => (
-              <Link href="/tasks" key={task.id} className="block bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow group">
+              <Link href={taskLink(task.id)} key={task.id} className="block bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow group">
                 <div className="flex justify-between items-start mb-2">
                   <h4 className="font-semibold text-slate-800 group-hover:text-[#00629B] transition-colors">{task.title}</h4>
+                  {task.isArchived && <span className="shrink-0 mr-2 rounded bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">مؤرشفة</span>}
                 </div>
                 <div className="flex justify-between items-center text-xs mt-2">
                   <span className="text-slate-500 bg-slate-50 px-2 py-1 rounded">{task.projectId}</span>
@@ -225,16 +154,16 @@ export default function ProfilePage() {
             <Briefcase className="w-6 h-6 text-[#00629B]" />
             <h2 className="text-xl font-bold text-slate-800">مشاريعي ({userProjects.length})</h2>
           </div>
-          
+
           <div className="space-y-3">
             {userProjects.length > 0 ? userProjects.map(project => (
-              <Link href="/projects" key={project.id} className="block bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow group">
+              <Link href={projectLink(project.id)} key={project.id} className="block bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow group">
                 <div className="flex justify-between items-start mb-2">
                   <h4 className="font-semibold text-slate-800 group-hover:text-[#00629B] transition-colors">{project.title}</h4>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 mb-2">
-                  <div 
-                    className="bg-[#00629B] h-1.5 rounded-full" 
+                  <div
+                    className="bg-[#00629B] h-1.5 rounded-full"
                     style={{ width: `${project.progress}%` }}
                   ></div>
                 </div>
@@ -262,7 +191,7 @@ export default function ProfilePage() {
               {userPoints.reduce((sum, p) => sum + Number(p.amount), 0)}
             </div>
           </div>
-          
+
           {/* Department Breakdown */}
           {Object.keys(departmentBreakdown).length > 0 && (
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
@@ -277,7 +206,7 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
-          
+
           {/* Points History */}
           <h3 className="text-sm font-bold text-slate-700 mb-2 mt-6">سجل التقييمات</h3>
           <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
@@ -299,7 +228,7 @@ export default function ProfilePage() {
                   )}
                 </div>
                 <p className="text-sm text-slate-800 leading-snug">{point.reason}</p>
-                
+
                 <div className="flex items-center justify-between mt-1 pt-2 border-t border-slate-50 text-[10px]">
                   <span className="text-slate-400">من: {point.awardedByName}</span>
                   {point.taskId && (
@@ -318,6 +247,12 @@ export default function ProfilePage() {
         </div>
 
       </div>
+      <section className="space-y-4" aria-labelledby="recognition-title">
+        <h2 id="recognition-title" className="ui-section-title">رسائل الشكر والشهادات ({recognitions.length})</h2>
+        <p className="ui-description">عطاؤك محفوظ هنا. تجد شهاداتك ورسائل التقدير حتى بعد انتهاء عرضها في الرئيسية.</p>
+        {recognitionError ? <p role="alert" className="text-red-600">{recognitionError}</p> : loadingRecognition ? <p role="status" className="ui-description">جاري تحميل رسائل التقدير…</p> : recognitions.length ? <div className="grid gap-4 lg:grid-cols-2">{recognitions.map(announcement => <RecognitionCard key={announcement.id} announcement={announcement} member={profile} />)}</div> : <div className="ui-surface p-6 text-center text-sm text-slate-500">ستظهر هنا رسائل الشكر والشهادات التي تصلك من الفريق.</div>}
+      </section>
+
     </div>
   );
 }

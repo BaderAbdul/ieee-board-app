@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "./dark-theme.css";
+
+/* Explicit appearance class also reaches native dialog top layers. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -14,21 +18,28 @@
   --color-status-yellow: #EAB308;
   --color-status-red: #EF4444;
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-cairo);
+  --font-mono: ui-monospace, monospace;
 }
 
 :root {
-  --background: #F8FAFC; /* Slate 50 - very light and clean */
+  --background: #F5F7FA;
+  --surface: #FFFFFF;
+  --border: #E2E8F0;
+  --brand: #00629B;
+  --radius-surface: 18px;
+  --shadow-surface: 0 2px 8px rgb(15 23 42 / 3%);
   --foreground: #0F172A; /* Slate 900 - dark text */
 }
 
-/* Force light mode since user wants a light, bright dashboard */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #F8FAFC;
-    --foreground: #0F172A;
-  }
+html { color-scheme: light; }
+html.dark {
+  color-scheme: dark;
+  --background: #0b1220;
+  --surface: #152033;
+  --border: #33445c;
+  --foreground: #f1f5f9;
+  --shadow-surface: 0 2px 12px rgb(0 0 0 / 18%);
 }
 
 body {
@@ -38,23 +49,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-@media (max-width: 767px) {
-  html {
-    font-size: 13.5px; /* Global scale down for mobile (~85% of desktop) */
-  }
-}
-
 /* Glassmorphism Utilities */
 .glass {
-  @apply bg-white/70 backdrop-blur-md border border-white/40 shadow-sm;
+  @apply bg-white border border-slate-200;
+  box-shadow: var(--shadow-surface);
 }
 
 .glass-card {
-  @apply bg-white/80 backdrop-blur-xl border border-white/50 shadow-sm rounded-2xl;
+  @apply bg-white border border-slate-200 rounded-2xl;
+  box-shadow: var(--shadow-surface);
 }
 
 .glass-panel {
-  @apply bg-white/60 backdrop-blur-2xl border border-white/40 shadow-sm rounded-3xl;
+  @apply bg-white border border-slate-200 rounded-2xl;
+  box-shadow: var(--shadow-surface);
 }
 
 /* Custom Scrollbar */
@@ -71,4 +79,123 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94A3B8;
+}
+
+/* Full-screen mobile navigation remains in the native modal top layer. */
+.mobile-menu-dialog {
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.mobile-menu-dialog > div { padding-bottom: env(safe-area-inset-bottom); }
+
+@media (max-width: 767px) {
+  .mobile-card-table, .mobile-card-table tbody { display: block; width: 100%; }
+  .mobile-card-table tbody { padding: 1rem; }
+  .mobile-card-table tbody tr {
+    display: block; border: 1px solid #e2e8f0; border-radius: 1rem;
+    margin-bottom: 1rem; padding: .5rem; overflow-wrap: anywhere;
+  }
+  .mobile-card-table tbody td {
+    display: block; padding: .75rem; border: 0;
+  }
+  .mobile-card-table td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: .375rem;
+    font-size: .75rem; font-weight: 700; color: #475569;
+  }
+  .mobile-card-table td select { width: 100%; min-height: 44px; }
+  .mobile-card-table td button, .mobile-card-table td a { min-height: 44px; }
+}
+
+/* Shared UI primitives keep page hierarchy and controls consistent. */
+.ui-surface { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-surface); box-shadow: var(--shadow-surface); }
+.ui-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+.ui-title { font-size: clamp(1.5rem, 2.5vw, 1.875rem); font-weight: 800; color: var(--foreground); line-height: 1.5; letter-spacing: -.025em; }
+.ui-section-title { font-size: 1.125rem; font-weight: 700; color: var(--foreground); }
+.ui-description { font-size: .875rem; color: #64748b; line-height: 1.8; }
+.ui-kicker { color: var(--brand); font-size: .75rem; font-weight: 700; margin-bottom: .5rem; letter-spacing: .035em; }
+.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .625rem 1rem; border-radius: 10px; font-size: .875rem; font-weight: 700; transition: background-color .15s, border-color .15s; }
+.ui-button-primary { background: var(--brand); color: white; border: 1px solid var(--brand); box-shadow: none; }
+.ui-button-primary:hover { background: #005180; border-color: #005180; }
+.ui-button-secondary { background: white; color: #334155; border: 1px solid var(--border); }
+.ui-button-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+.ui-button:disabled { opacity: .6; cursor: wait; }
+.ui-text-link { display: inline-flex; align-items: center; gap: .5rem; color: var(--brand); font-size: .875rem; font-weight: 700; }
+.ui-text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ui-badge { display: inline-flex; align-items: center; border-radius: 6px; padding: .25rem .5rem; font-size: .75rem; font-weight: 600; line-height: 1.5; }
+.ui-empty { display: flex; flex-direction: column; align-items: center; gap: .75rem; padding: 2.5rem 1.25rem; text-align: center; }
+.ui-empty h3 { font-size: 1rem; font-weight: 700; color: #334155; }
+.ui-empty p { font-size: .875rem; color: #64748b; line-height: 1.8; }
+.dashboard-welcome { border-inline-start: 4px solid var(--brand); }
+.dashboard-metrics > * { box-shadow: none; align-items: flex-start; text-align: start; padding: 1rem 1.25rem; }
+.focus-task-row { display: flex; align-items: flex-start; gap: .875rem; padding: 1.25rem 1.5rem; transition: background-color .15s; }
+.focus-task-row:hover { background: #f8fafc; }
+.task-card { padding: 1rem; border-radius: 14px; box-shadow: 0 1px 3px rgb(15 23 42 / 3%); }
+.task-card:hover { border-color: #94b8ce; box-shadow: 0 3px 10px rgb(15 23 42 / 5%); }
+.ui-toolbar { background: white; border: 1px solid var(--border); border-radius: 14px; padding: 1rem; }
+.ui-search { display: flex; align-items: center; gap: .5rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 0 .875rem; min-height: 44px; }
+.ui-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgb(0 98 155 / 10%); }
+.ui-search input { min-width: 0; width: 100%; background: transparent; font-size: .875rem; outline: none; }
+:where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+:where(button:not(:disabled), summary) { cursor: pointer; }
+@media (max-width: 767px) { .focus-task-row { padding: 1rem; } .ui-page-header { align-items: flex-start; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Recognition stays readable on mobile and uses real ranks, including ties. */
+.recognition-card { display: block; min-width: 0; padding: 0.875rem; border: 1px solid; border-radius: 14px; transition: box-shadow .15s, border-color .15s; }
+.recognition-card:hover { box-shadow: 0 4px 14px rgb(15 23 42 / 7%); }
+.recognition-gold { background: linear-gradient(115deg, #fffdf7, #fff5d8); border-color: #f0d58a; color: #8a5a0a; }
+.recognition-silver { background: linear-gradient(135deg, #fff, #f1f5f9); border-color: #d5dde7; color: #475569; }
+.recognition-bronze { background: linear-gradient(135deg, #fff, #fff1e7); border-color: #f0d7c0; color: #945523; }
+.recognition-avatar { display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; border: 2px solid currentColor; background: rgb(255 255 255 / 85%); font-weight: 800; }
+.recognition-me { outline: 2px solid #00629b; outline-offset: 2px; }
+
+.theme-when-dark { display: none; }
+.dark .theme-when-light { display: none; }
+.dark .theme-when-dark { display: inline-flex; }
+.dark :is(.glass, .glass-card, .glass-panel, .ui-toolbar) { background: var(--surface); border-color: var(--border); }
+.dark :is(.ui-description, .ui-empty p) { color: #a1b2c8; }
+.dark :is(.ui-empty h3, .ui-button-secondary) { color: #cbd5e1; }
+.dark .ui-button-secondary { background: var(--surface); }
+.dark :is(.ui-button-secondary:hover, .focus-task-row:hover, .ui-search) { background: #1c2b42; }
+.dark :is(.ui-text-link, .ui-kicker) { color: #85ceff; }
+.dark :where(a, button, input, select, textarea, summary):focus-visible { outline-color: #85ceff; }
+.dark :is(input, select, textarea) { accent-color: #38bdf8; }
+.dark :is(input, textarea)::placeholder { color: #96a8c0; opacity: 1; }
+.dark option { background: var(--surface); color: var(--foreground); }
+.dark input::file-selector-button { background: #2b3d56; color: #f1f5f9; border-color: var(--border); }
+.dark dialog { color: var(--foreground); }
+.dark dialog::backdrop { background: rgb(0 0 0 / 72%); }
+.dark ::-webkit-scrollbar-thumb { background: #475569; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+.dark .mobile-card-table tbody tr { border-color: var(--border); }
+.dark .mobile-card-table td[data-label]::before { color: #b4c2d5; }
+.dark .recognition-gold { background: linear-gradient(115deg, #282319, #362b16); border-color: #806632; color: #fcd34d; }
+.dark .recognition-silver { background: linear-gradient(135deg, #1c293b, #26354a); border-color: #52647c; color: #cbd5e1; }
+.dark .recognition-bronze { background: linear-gradient(135deg, #2b241f, #37271e); border-color: #876045; color: #fdba74; }
+.dark .recognition-avatar { background: rgb(15 23 42 / 65%); }
+.dark .recognition-me { outline-color: #85ceff; }
+@media print {
+  .theme-toggle { display: none; }
+}
+
+/* Department badges also use the shared appearance in inline color pickers. */
+.dark {
+  --department-blue-bg: #1c3452;
+  --department-blue-text: #93c5fd;
+  --department-green-bg: #173b2b;
+  --department-green-text: #86efac;
+  --department-orange-bg: #3d2b1d;
+  --department-orange-text: #fdba74;
+  --department-red-bg: #3f242c;
+  --department-red-text: #fca5a5;
+  --department-pink-bg: #3b263e;
+  --department-pink-text: #f9a8d4;
+  --department-teal-bg: #16373a;
+  --department-teal-text: #5eead4;
+  --department-purple-bg: #30263f;
+  --department-purple-text: #d8b4fe;
 }

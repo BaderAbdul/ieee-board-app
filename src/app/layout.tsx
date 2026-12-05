@@ -3,8 +3,10 @@ import { Cairo } from 'next/font/google';
 import './globals.css';
 import { Sidebar } from '@/components/Sidebar';
 import { Toaster } from 'react-hot-toast';
+import { ThemeController } from '@/components/ThemeToggle';
+import { themeBootstrap } from '@/lib/theme';
 
-const cairo = Cairo({ subsets: ['arabic', 'latin'] });
+const cairo = Cairo({ subsets: ['arabic', 'latin'], variable: '--font-cairo', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'IEEE Qassim | Founding Board',
@@ -23,8 +25,6 @@ export const viewport: Viewport = {
   themeColor: '#00629B',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
 };
@@ -39,8 +39,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${cairo.className} bg-slate-50 text-slate-900 antialiased`}>
+    <html lang="ar" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>
+      <body className={`${cairo.variable} ${cairo.className} text-slate-900 antialiased`}>
+        <ThemeController />
         <AuthProvider>
           <div className="flex min-h-screen pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
             <Sidebar />
@@ -57,9 +59,9 @@ export default function RootLayout({
             toastOptions={{
               className: 'font-bold text-sm',
               style: {
-                background: '#fff',
-                color: '#334155',
-                border: '1px solid #e2e8f0',
+                background: 'var(--surface)',
+                color: 'var(--foreground)',
+                border: '1px solid var(--border)',
                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
                 padding: '12px 16px',
                 borderRadius: '12px'
@@ -72,4 +74,3 @@ export default function RootLayout({
     </html>
   );
 }
-

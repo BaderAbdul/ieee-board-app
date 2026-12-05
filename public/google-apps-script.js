@@ -1,3 +1,4 @@
+/* exported onEdit, setupTrigger, syncAllFromWebApp */
 /**
  * IEEE Qassim Board - Direct Firestore 2-Way Google Sheets Sync Script
  * 
@@ -19,7 +20,7 @@ const TAB_MAP = {
   "المشاريع": "projects",
   "المهام والتسليمات": "projectTasks",
   "المهام": "tasks",
-  "تسليمات الأقسام": "handoffs",
+  "تسليمات الأقسام": "projectHandoffs",
   "الأعضاء والأقسام": "users",
   "الأهداف": "goals",
   "الأفكار": "ideas",

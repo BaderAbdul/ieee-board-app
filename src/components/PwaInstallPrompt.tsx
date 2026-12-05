@@ -1,16 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { Download, X, Share } from 'lucide-react';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+const subscribeToBrowser = () => () => {};
+
 export function PwaInstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+  const isIOS = useSyncExternalStore(subscribeToBrowser, () => /iphone|ipad|ipod/i.test(navigator.userAgent), () => false);
 
   useEffect(() => {
     // Check if app is already installed
-    if (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone) {
+    if (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & { standalone?: boolean }).standalone) {
       return;
     }
 
@@ -18,7 +24,6 @@ export function PwaInstallPrompt() {
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
     
     if (isIosDevice) {
-      setIsIOS(true);
       const hasSeenPrompt = localStorage.getItem('hasSeenPwaPrompt_ios');
       if (!hasSeenPrompt) {
         const timer = setTimeout(() => {
@@ -28,9 +33,9 @@ export function PwaInstallPrompt() {
         return () => clearTimeout(timer);
       }
     } else {
-      const handler = (e: any) => {
+      const handler = (e: Event) => {
         e.preventDefault();
-        setDeferredPrompt(e);
+        setDeferredPrompt(e as BeforeInstallPromptEvent);
         setShowPrompt(true);
       };
 
@@ -74,7 +79,7 @@ export function PwaInstallPrompt() {
             <div className="text-xs text-slate-500 leading-relaxed mb-3 space-y-1">
               <p>لتثبيت التطبيق على الآيفون:</p>
               <p className="flex items-center gap-1">1. اضغط على أيقونة المشاركة <Share className="w-3 h-3 inline" /> بالأسفل</p>
-              <p>2. اختر <strong>"إضافة للشاشة الرئيسية"</strong></p>
+              <p>2. اختر <strong>&quot;إضافة للشاشة الرئيسية&quot;</strong></p>
             </div>
           ) : (
             <p className="text-xs text-slate-500 leading-relaxed mb-3">قم بتثبيت تطبيق المنصة على جهازك للوصول السريع وتجربة أفضل.</p>

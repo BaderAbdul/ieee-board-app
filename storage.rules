@@ -1,8 +1,26 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null;
+    function approved() {
+      return request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'manager', 'member'];
+    }
+    function admin() {
+      return request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    // Certificate files are downloaded through the authenticated SDK, without public token URLs.
+    match /announcementAttachments/{announcementId}/{fileId} {
+      allow read: if approved() && (admin() ||
+        (firestore.get(/databases/(default)/documents/announcements/$(announcementId)).data.get('targetUserIds', []).size() == 0 ||
+         request.auth.uid in firestore.get(/databases/(default)/documents/announcements/$(announcementId)).data.get('targetUserIds', [])));
+      allow create, update: if admin() && request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType in ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+      allow delete: if admin();
+    }
+    // Preserve existing uploads while keeping the certificate path out of the broad legacy rule.
+    match /{folder}/{allPaths=**} {
+      allow read, write: if folder != 'announcementAttachments' && approved();
     }
   }
 }

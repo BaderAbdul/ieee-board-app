@@ -1,6 +1,7 @@
 {
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "storage": {
     "rules": "storage.rules"
@@ -34,7 +35,7 @@
         ]
       },
       {
-        "source": "sw.js",
+        "source": "firebase-messaging-sw.js",
         "headers": [
           {
             "key": "Cache-Control",

@@ -84,14 +84,14 @@ export default function ResourcesPage() {
         <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-100 min-h-[600px]">
           {activeSection === 'intro' && (
             <div className="space-y-6 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">الهدف من هذا الملف</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">الهدف من هذا الملف</h1>
               <div className="prose prose-slate prose-lg text-slate-700 leading-loose">
                 <p>
                   أن يعرف كل قائد ونائب قائد: <strong>ماذا يملك، ماذا ينفذ، ماذا يتابع، ومتى يحتاج أن يرفع الموضوع للإدارة.</strong>
                 </p>
                 <div className="bg-blue-50 p-6 rounded-2xl border border-blue-100 mt-6">
                   <h3 className="text-xl font-bold text-[#00629B] mb-2">القاعدة الذهبية</h3>
-                  <p className="text-[#005180] m-0">"القيادة ليست منصباً بل مسؤولية، والتنظيم هو الفارق بين الجهد الضائع والإنجاز العظيم."</p>
+                  <p className="text-[#005180] m-0">&quot;القيادة ليست منصباً بل مسؤولية، والتنظيم هو الفارق بين الجهد الضائع والإنجاز العظيم.&quot;</p>
                 </div>
               </div>
             </div>
@@ -99,7 +99,7 @@ export default function ResourcesPage() {
 
           {activeSection === 'team' && (
             <div className="space-y-6 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">أولاً: فريق العمل</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">أولاً: فريق العمل</h1>
               <div className="prose prose-slate prose-lg text-slate-700 leading-loose">
                 <p>يعمل الفريق وفق منهجية واضحة تعتمد على التواصل المستمر والمتابعة الدقيقة لضمان تحقيق الأهداف.</p>
                 <ul className="list-disc list-inside space-y-3 mt-4">
@@ -113,7 +113,7 @@ export default function ResourcesPage() {
 
           {activeSection === 'leadership' && (
             <div className="space-y-8 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">ثانياً: الهيكل القيادي</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">ثانياً: الهيكل القيادي</h1>
               
               <div className="space-y-6">
                 <div className="bg-slate-50 p-6 rounded-2xl">
@@ -151,7 +151,7 @@ export default function ResourcesPage() {
 
           {activeSection === 'departments' && (
             <div className="space-y-6 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">ثالثاً: الأقسام</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">ثالثاً: الأقسام</h1>
               
               <div className="grid grid-cols-1 gap-6">
                 <div className="border border-slate-100 p-6 rounded-2xl hover:shadow-md transition-shadow">
@@ -176,7 +176,7 @@ export default function ResourcesPage() {
 
           {activeSection === 'delegation' && (
             <div className="space-y-6 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">رابعاً: تفويض المهام</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">رابعاً: تفويض المهام</h1>
               <div className="prose prose-slate prose-lg text-slate-700 leading-loose">
                 <p>تفويض المهام هو مهارة أساسية للقائد الفعال. لا تقم بكل العمل بنفسك، بل وزع المهام بذكاء:</p>
                 <ol className="list-decimal list-inside space-y-2 font-medium">
@@ -192,7 +192,7 @@ export default function ResourcesPage() {
 
           {activeSection === 'handoff' && (
             <div className="space-y-6 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">خامساً: بروتوكول التسليمات</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">خامساً: بروتوكول التسليمات</h1>
               <div className="prose prose-slate prose-lg text-slate-700 leading-loose">
                 <p>أي تسليم بين قسمين يجب أن يكون موثقاً في الموقع تحت Projects. قبل التسليم، يجب أن يكون واضحاً:</p>
                 <ul className="bg-slate-50 p-6 rounded-2xl space-y-2 mt-4 font-bold">
@@ -210,7 +210,7 @@ export default function ResourcesPage() {
 
           {activeSection === 'escalation' && (
             <div className="space-y-6 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">سادساً: سلم التصعيد</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">سادساً: سلم التصعيد</h1>
               <div className="prose prose-slate prose-lg text-slate-700 leading-loose">
                 <p>في حال وجود مشكلة أو تعثر في المهام، اتبع سلم التصعيد التالي ولا تتجاوزه إلا للضرورة القصوى:</p>
                 <div className="flex flex-col gap-2 mt-6">
@@ -228,7 +228,7 @@ export default function ResourcesPage() {
 
           {activeSection === 'website' && (
             <div className="space-y-6 animate-in fade-in">
-              <h1 className="text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">سابعاً: ما الذي نستخدمه في موقع الإدارة</h1>
+              <h1 className="ui-title text-3xl font-bold text-slate-900 border-b border-slate-100 pb-4">سابعاً: ما الذي نستخدمه في موقع الإدارة</h1>
               <div className="prose prose-slate prose-lg text-slate-700 leading-loose">
                 <ul className="space-y-4 mt-4">
                   <li><strong>الرئيسية (Dashboard):</strong> عدد المشاريع، الأعضاء، ونسبة إنجاز الأهداف.</li>

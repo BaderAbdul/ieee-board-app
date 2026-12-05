@@ -1,5 +1,7 @@
 'use client';
 
+import type { Goal } from '@/lib/hooks';
+
 import { useState } from 'react';
 import { Target, Plus, Edit, Trash2 } from 'lucide-react';
 import { useGoals } from '@/lib/hooks';
@@ -7,9 +9,9 @@ import { AddGoalModal, ConfirmDeleteModal } from '@/components/Modals';
 import { useAuth } from '@/context/AuthContext';
 
 const StatusIndicator = ({ status }: { status: string }) => {
-  if (status === 'green') return <div className="w-3 h-3 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>;
-  if (status === 'yellow') return <div className="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.5)]"></div>;
-  return <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"></div>;
+  if (status === 'green') return <div className="w-3 h-3 rounded-full bg-green-500 "></div>;
+  if (status === 'yellow') return <div className="w-3 h-3 rounded-full bg-yellow-400 "></div>;
+  return <div className="w-3 h-3 rounded-full bg-red-500 "></div>;
 };
 
 export default function GoalsPage() {
@@ -17,10 +19,10 @@ export default function GoalsPage() {
   const { user, profile } = useAuth();
   
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingGoal, setEditingGoal] = useState<any>(null);
-  const [deletingGoal, setDeletingGoal] = useState<any>(null);
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null);
 
-  const handleAddGoal = async (data: any) => {
+  const handleAddGoal = async (data: Omit<Goal, 'id' | 'createdAt'>) => {
     await addGoal({
       ...data,
       createdByEmail: user?.email || '',
@@ -28,7 +30,7 @@ export default function GoalsPage() {
     });
   };
 
-  const handleEditGoal = async (data: any) => {
+  const handleEditGoal = async (data: Omit<Goal, 'id' | 'createdAt'>) => {
     if (editingGoal) {
       await updateGoal(editingGoal.id, data);
       setEditingGoal(null);
@@ -46,14 +48,14 @@ export default function GoalsPage() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="text-start">
-          <h1 className="text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
+          <h1 className="ui-title text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
             <Target className="w-8 h-8 text-[#00629B]" />
             Goals
           </h1>
           <p className="text-slate-500" dir="rtl">أهداف النادي للربع الحالي (4-5 أهداف رئيسية فقط).</p>
         </div>
         {goals.length > 0 && profile?.role !== 'member' && (
-          <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
+          <button onClick={() => setIsModalOpen(true)} className="ui-button ui-button-primary">
             <Plus className="w-4 h-4" />
             Add Goal
           </button>

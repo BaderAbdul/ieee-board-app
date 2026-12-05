@@ -1,9 +1,13 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { CheckSquare, Plus, AlertCircle, Clock, CheckCircle2, ShieldAlert, ArrowRight, ArrowLeft, Edit, Trash2, Filter, LayoutGrid, Calendar as CalendarIcon, Eye, List, ListTodo, User, MoreHorizontal, Star } from 'lucide-react';
+import type { Department, Project } from '@/lib/hooks';
+
+import { useState, useMemo, Suspense } from 'react';
+import {  Plus, AlertCircle, Clock, CheckCircle2, ShieldAlert, ArrowRight, ArrowLeft, Edit, Filter, LayoutGrid, Calendar as CalendarIcon, Eye, List, ListTodo, User, Star, Search, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import Link from 'next/link';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { canManage, isAssignedTo } from '@/lib/permissions';
 import { useTasks, Task, useUsers, useDepartments, useProjects } from '@/lib/hooks';
 import { AddTaskModal, ConfirmArchiveModal, TaskDetailsModal } from '@/components/Modals';
 import { useAuth } from '@/context/AuthContext';
@@ -26,70 +30,67 @@ const statuses = [
   { name: 'Blocked', icon: ShieldAlert, color: 'text-red-500', bg: 'bg-red-50/50' },
 ];
 
-const TaskCard = ({ task, departments, projects, onMove, onEdit, currentUserRole, currentUserName }: { task: Task, departments: any[], projects: any[], onMove: (id: string, newStatus: Task['status']) => void, onEdit: (task: Task, isDetails?: boolean) => void, currentUserRole: string, currentUserName: string }) => {
+const TaskCard = ({ task, departments, projects, onMove, onEdit, currentUserRole, currentUserName }: { task: Task, departments: Department[], projects: Project[], onMove: (id: string, newStatus: Task['status']) => void, onEdit: (task: Task, isDetails?: boolean) => void, currentUserRole: string, currentUserName: string }) => {
   const currentIndex = statuses.findIndex(s => s.name === task.status);
-  const [showMoveMenu, setShowMoveMenu] = useState(false);
   const isAssignedToMe = (task.owners || []).includes(currentUserName) || task.owner === currentUserName;
-  const canEdit = currentUserRole === 'admin' || currentUserRole === 'leader' || isAssignedToMe;
-  const canMoveLeft = currentIndex > 0 && canEdit;
-  const canMoveRight = currentIndex < statuses.length - 1 && canEdit;
+  const canEdit = currentUserRole === 'admin' || currentUserRole === 'manager';
+  const canUpdateStatus = canEdit || isAssignedToMe;
+  const canMoveLeft = currentIndex > 0 && canUpdateStatus;
+  const canMoveRight = currentIndex < statuses.length - 1 && canUpdateStatus;
 
   return (
-    <div 
+    <div
       onClick={() => onEdit(task, true)}
-      className="bg-white p-2 md:p-3 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow group relative flex flex-col cursor-pointer"
+      className="task-card bg-white border border-slate-200 transition-shadow group relative flex flex-col cursor-pointer"
     >
       <div className="flex justify-between items-start mb-2">
-        <div className="flex flex-col items-start gap-2">
-          <span className={clsx("text-[9px] md:text-[10px] font-bold px-2 py-0.5 md:px-2.5 md:py-1 rounded uppercase tracking-wider", getPriorityColor(task.priority).replace('border', 'border-0'))}>
+        <div className="flex flex-wrap items-start gap-2 min-w-0">
+          <span className={clsx("text-xs font-bold px-2 py-0.5 md:px-2.5 md:py-1 rounded uppercase tracking-wider", getPriorityColor(task.priority).replace('border', 'border-0'))}>
             {task.priority}
           </span>
           {isAssignedToMe && (
-            <span className="text-[9px] md:text-[10px] font-bold px-2 py-0.5 md:px-2.5 md:py-1 rounded bg-[#00629B] text-white flex items-center gap-1 shadow-sm animate-pulse">
+            <span className="text-xs font-bold px-2 py-0.5 md:px-2.5 md:py-1 rounded bg-[#00629B] text-white flex items-center gap-1 shadow-none">
               <Star className="w-3 h-3" />
               مهمتك
             </span>
           )}
         </div>
-        
+
         <div className="flex items-center gap-0.5 shrink-0">
-          <button onClick={(e) => { e.stopPropagation(); onEdit(task, true); }} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-blue-50 rounded transition-colors" title="التفاصيل">
-            <Eye className="w-4 h-4" />
-          </button>
-          {canEdit && (
-            <button onClick={(e) => { e.stopPropagation(); onEdit(task); }} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-100 rounded transition-colors" title="تعديل">
+          {(currentUserRole === 'admin' || currentUserRole === 'manager') && (
+            <button onClick={(e) => { e.stopPropagation(); onEdit(task); }} className="min-w-[44px] min-h-[44px] p-1.5 flex items-center justify-center text-slate-500 hover:text-[#00629B] hover:bg-slate-100 rounded transition-colors" title="تعديل">
               <Edit className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
-      
-      <h4 className="font-extrabold text-slate-900 text-sm md:text-base mb-1 group-hover:text-[#00629B] transition-colors line-clamp-2" dir="rtl">{task.title}</h4>
-      
+
+      <h4 className="font-extrabold text-slate-900 text-base mb-2 group-hover:text-[#00629B] transition-colors line-clamp-2" dir="rtl"><button type="button" onClick={event => { event.stopPropagation(); onEdit(task, true); }} className="text-right w-full">{task.title}</button></h4>
+
       {task.description && (
-        <p className="text-[10px] md:text-[11px] text-slate-500 mb-2.5 line-clamp-2 leading-relaxed" dir="rtl">{task.description}</p>
+        <p className="text-xs text-slate-500 mb-2.5 line-clamp-2 leading-relaxed" dir="rtl">{task.description}</p>
       )}
-      
+
       {task.createdByName && (
-        <div className="flex items-center gap-1 text-[9px] md:text-[10px] text-slate-400 mb-2.5" dir="rtl">
+        <div className="flex items-center gap-1 text-xs text-slate-400 mb-2.5" dir="rtl">
           <User className="w-3 h-3" />
           <span>أنشأها: {task.createdByName}</span>
         </div>
       )}
-      
+
       {task.deadline && (
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-orange-700 bg-orange-100/80 px-2 py-1 rounded-md w-fit mb-2">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-orange-700 bg-orange-100/80 px-2 py-1 rounded-md w-fit mb-2">
           <Clock className="w-3.5 h-3.5" />
           <span>{task.deadline}</span>
         </div>
       )}
-      
+
       <div className="flex flex-wrap items-center gap-1.5 mt-auto pt-2 border-t border-slate-100">
         {task.projectId && (
-          <Link 
-            href={`/projects/details?id=${projects?.find(p => p.id === task.projectId || p.title === task.projectId)?.id || task.projectId}`} 
+          <Link
+            href={`/projects/details?id=${projects?.find(p => p.id === task.projectId || p.title === task.projectId)?.id || task.projectId}`}
             onClick={(e) => e.stopPropagation()}
-            className="w-auto max-w-full inline-flex items-center gap-1 text-[10px] font-bold bg-slate-100 px-2 py-1 rounded-md hover:bg-slate-200 transition-colors text-slate-700" 
+            className="w-auto max-w-full inline-flex items-center gap-1 text-xs font-bold bg-slate-100 px-2 py-1 rounded-md hover:bg-slate-200 transition-colors text-slate-700"
             title="المشروع المرتبط"
           >
             📁 <span className="truncate">{projects?.find(p => p.id === task.projectId || p.title === task.projectId)?.title || 'مشروع'}</span>
@@ -98,12 +99,12 @@ const TaskCard = ({ task, departments, projects, onMove, onEdit, currentUserRole
         {(task.departmentIds || []).map((deptId, idx) => {
           const dept = departments.find(d => d.id === deptId);
           return (
-            <span 
-              key={idx} 
-              className="w-auto max-w-full inline-flex px-2 py-1 rounded-md text-[10px] font-bold truncate"
-              style={{ 
-                backgroundColor: dept?.color === 'blue' ? '#dbeafe' : dept?.color === 'green' ? '#dcfce7' : dept?.color === 'orange' ? '#ffedd5' : dept?.color === 'red' ? '#fee2e2' : dept?.color === 'pink' ? '#fce7f3' : dept?.color === 'teal' ? '#ccfbf1' : '#f3e8ff',
-                color: dept?.color === 'blue' ? '#1e40af' : dept?.color === 'green' ? '#166534' : dept?.color === 'orange' ? '#9a3412' : dept?.color === 'red' ? '#991b1b' : dept?.color === 'pink' ? '#9d174d' : dept?.color === 'teal' ? '#115e59' : '#6b21a8'
+            <span
+              key={idx}
+              className="w-auto max-w-full inline-flex px-2 py-1 rounded-md text-xs font-bold truncate"
+              style={{
+                backgroundColor: dept?.color === 'blue' ? 'var(--department-blue-bg, #dbeafe)' : dept?.color === 'green' ? 'var(--department-green-bg, #dcfce7)' : dept?.color === 'orange' ? 'var(--department-orange-bg, #ffedd5)' : dept?.color === 'red' ? 'var(--department-red-bg, #fee2e2)' : dept?.color === 'pink' ? 'var(--department-pink-bg, #fce7f3)' : dept?.color === 'teal' ? 'var(--department-teal-bg, #ccfbf1)' : 'var(--department-purple-bg, #f3e8ff)',
+                color: dept?.color === 'blue' ? 'var(--department-blue-text, #1e40af)' : dept?.color === 'green' ? 'var(--department-green-text, #166534)' : dept?.color === 'orange' ? 'var(--department-orange-text, #9a3412)' : dept?.color === 'red' ? 'var(--department-red-text, #991b1b)' : dept?.color === 'pink' ? 'var(--department-pink-text, #9d174d)' : dept?.color === 'teal' ? 'var(--department-teal-text, #115e59)' : 'var(--department-purple-text, #6b21a8)'
               }}
             >
               {dept?.name || deptId}
@@ -113,31 +114,31 @@ const TaskCard = ({ task, departments, projects, onMove, onEdit, currentUserRole
       </div>
 
       <div className="flex justify-between items-center mt-2.5 pt-2.5 border-t border-slate-50 -mb-2 -mx-2 bg-slate-50/50 rounded-b-xl px-2 pb-2 relative">
-        {canMoveRight ? (
-          <button onClick={(e) => { e.stopPropagation(); onMove(task.id, statuses[currentIndex + 1].name as Task['status']); }} className="text-slate-400 hover:text-[#00629B] p-1.5 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-white shadow-sm transition-all" title="نقل للتالية">
+        {canMoveLeft ? (
+          <button onClick={(e) => { e.stopPropagation(); onMove(task.id, statuses[currentIndex - 1].name as Task['status']); }} className="text-slate-400 hover:text-[#00629B] p-1.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white shadow-sm transition-all" title="نقل للسابقة">
             <ArrowLeft className="w-4 h-4" />
           </button>
-        ) : <div className="w-[32px]"></div>}
-        
+        ) : <div className="w-[44px]"></div>}
+
         <div className="flex -space-x-2 space-x-reverse overflow-hidden flex-1 justify-center" dir="rtl">
           {(task.owners || (task.owner ? [task.owner] : [])).map((owner, idx) => (
-            <div key={idx} className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-white flex items-center justify-center text-[9px] md:text-[10px] font-bold text-[#00629B] border-2 border-slate-50 shrink-0 shadow-sm relative z-10 hover:z-20 transition-all hover:scale-110" title={owner}>
+            <div key={idx} className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-white flex items-center justify-center text-xs font-bold text-[#00629B] border-2 border-slate-50 shrink-0 shadow-sm relative z-10 hover:z-20 transition-all hover:scale-110" title={owner}>
               {owner?.substring(0, 2).toUpperCase() || 'NA'}
             </div>
           ))}
         </div>
 
-        {canMoveLeft ? (
-          <button onClick={(e) => { e.stopPropagation(); onMove(task.id, statuses[currentIndex - 1].name as Task['status']); }} className="text-slate-400 hover:text-[#00629B] p-1.5 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg hover:bg-white shadow-sm transition-all" title="نقل للسابقة">
+        {canMoveRight ? (
+          <button onClick={(e) => { e.stopPropagation(); onMove(task.id, statuses[currentIndex + 1].name as Task['status']); }} className="text-slate-400 hover:text-[#00629B] p-1.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white shadow-sm transition-all" title="نقل للتالية">
             <ArrowRight className="w-4 h-4" />
           </button>
-        ) : <div className="w-[32px]"></div>}
+        ) : <div className="w-[44px]"></div>}
       </div>
     </div>
   );
 };
 
-const TaskListView = ({ tasks, departments, projects, onEdit, onDelete, currentUserRole, currentUserName }: { tasks: Task[], departments: any[], projects: any[], onEdit: (task: Task, isDetails?: boolean) => void, onDelete: (task: Task) => void, currentUserRole: string, currentUserName: string }) => {
+const TaskListView = ({ tasks, departments, projects, onEdit, currentUserRole, currentUserName }: { tasks: Task[], departments: Department[], projects: Project[], onEdit: (task: Task, isDetails?: boolean) => void, onDelete: (task: Task) => void, currentUserRole: string, currentUserName: string }) => {
   return (
     <>
     {/* Desktop View */}
@@ -156,14 +157,14 @@ const TaskListView = ({ tasks, departments, projects, onEdit, onDelete, currentU
         <tbody className="divide-y divide-slate-100">
           {tasks.map(task => {
             const isAssignedToMe = (task.owners || []).includes(currentUserName) || task.owner === currentUserName;
-            const canEdit = currentUserRole === 'admin' || currentUserRole === 'leader' || isAssignedToMe;
+            const canEdit = currentUserRole === 'admin' || currentUserRole === 'manager';
             return (
             <tr key={task.id} className="hover:bg-slate-50 transition-colors">
               <td className="py-4 px-4 text-right align-top">
                 <div className="font-extrabold text-sm text-slate-900 mb-1 flex items-center gap-2">
                   {task.title}
                   {isAssignedToMe && (
-                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-[#00629B] text-white flex items-center gap-1 shadow-sm animate-pulse">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#00629B] text-white flex items-center gap-1 shadow-none">
                       <Star className="w-3 h-3" /> مهمتك
                     </span>
                   )}
@@ -171,19 +172,19 @@ const TaskListView = ({ tasks, departments, projects, onEdit, onDelete, currentU
                 <div className="text-xs text-slate-500 truncate max-w-sm mb-2">{task.description}</div>
                 <div className="flex flex-wrap gap-1">
                   {task.projectId && (
-                    <span className="w-auto max-w-full inline-flex text-[9px] font-bold bg-slate-100 px-2 py-1 rounded text-slate-600 truncate">
+                    <span className="w-auto max-w-full inline-flex text-xs font-bold bg-slate-100 px-2 py-1 rounded text-slate-600 truncate">
                       📁 {projects?.find(p => p.id === task.projectId || p.title === task.projectId)?.title || 'مشروع'}
                     </span>
                   )}
                   {(task.departmentIds || []).map((deptId, idx) => {
                     const dept = departments.find(d => d.id === deptId);
                     return (
-                      <span 
-                        key={idx} 
-                        className="w-auto max-w-full inline-flex text-[9px] font-bold px-2 py-1 rounded truncate"
-                        style={{ 
-                          backgroundColor: dept?.color === 'blue' ? '#dbeafe' : dept?.color === 'green' ? '#dcfce7' : dept?.color === 'orange' ? '#ffedd5' : dept?.color === 'red' ? '#fee2e2' : dept?.color === 'pink' ? '#fce7f3' : dept?.color === 'teal' ? '#ccfbf1' : '#f3e8ff',
-                          color: dept?.color === 'blue' ? '#1e40af' : dept?.color === 'green' ? '#166534' : dept?.color === 'orange' ? '#9a3412' : dept?.color === 'red' ? '#991b1b' : dept?.color === 'pink' ? '#9d174d' : dept?.color === 'teal' ? '#115e59' : '#6b21a8'
+                      <span
+                        key={idx}
+                        className="w-auto max-w-full inline-flex text-xs font-bold px-2 py-1 rounded truncate"
+                        style={{
+                          backgroundColor: dept?.color === 'blue' ? 'var(--department-blue-bg, #dbeafe)' : dept?.color === 'green' ? 'var(--department-green-bg, #dcfce7)' : dept?.color === 'orange' ? 'var(--department-orange-bg, #ffedd5)' : dept?.color === 'red' ? 'var(--department-red-bg, #fee2e2)' : dept?.color === 'pink' ? 'var(--department-pink-bg, #fce7f3)' : dept?.color === 'teal' ? 'var(--department-teal-bg, #ccfbf1)' : 'var(--department-purple-bg, #f3e8ff)',
+                          color: dept?.color === 'blue' ? 'var(--department-blue-text, #1e40af)' : dept?.color === 'green' ? 'var(--department-green-text, #166534)' : dept?.color === 'orange' ? 'var(--department-orange-text, #9a3412)' : dept?.color === 'red' ? 'var(--department-red-text, #991b1b)' : dept?.color === 'pink' ? 'var(--department-pink-text, #9d174d)' : dept?.color === 'teal' ? 'var(--department-teal-text, #115e59)' : 'var(--department-purple-text, #6b21a8)'
                         }}
                       >
                         {dept?.name || deptId}
@@ -210,9 +211,9 @@ const TaskListView = ({ tasks, departments, projects, onEdit, onDelete, currentU
               </td>
               <td className="py-4 px-4 align-top">
                 <div className="flex items-center justify-center gap-1.5">
-                  <button onClick={() => onEdit(task, true)} className="p-1.5 text-slate-400 hover:text-[#00629B] bg-slate-100 rounded" title="التفاصيل"><Eye className="w-4 h-4" /></button>
+                  <button onClick={() => onEdit(task, true)} className="min-w-[44px] min-h-[44px] p-1.5 text-slate-400 hover:text-[#00629B] bg-slate-100 rounded" title="التفاصيل"><Eye className="w-4 h-4" /></button>
                   {canEdit && (
-                    <button onClick={() => onEdit(task)} className="p-1.5 text-slate-400 hover:text-[#00629B] bg-slate-100 rounded" title="تعديل"><Edit className="w-4 h-4" /></button>
+                    <button onClick={() => onEdit(task)} className="min-w-[44px] min-h-[44px] p-1.5 text-slate-400 hover:text-[#00629B] bg-slate-100 rounded" title="تعديل"><Edit className="w-4 h-4" /></button>
                   )}
                 </div>
               </td>
@@ -241,7 +242,7 @@ const TaskListView = ({ tasks, departments, projects, onEdit, onDelete, currentU
   );
 };
 
-const AgendaView = ({ tasks, projects, onEditTask, onAddTask, currentUserRole, currentUserName }: { tasks: Task[], projects: any[], onEditTask: (t: Task, isDetails?: boolean) => void, onAddTask: () => void, currentUserRole: string, currentUserName: string }) => {
+const AgendaView = ({ tasks, onEditTask, onAddTask, currentUserRole }: { tasks: Task[], projects: Project[], onEditTask: (t: Task, isDetails?: boolean) => void, onAddTask: () => void, currentUserRole: string, currentUserName: string }) => {
   // Sort tasks by deadline (upcoming first)
   const upcomingTasks = useMemo(() => {
     return tasks
@@ -258,17 +259,16 @@ const AgendaView = ({ tasks, projects, onEditTask, onAddTask, currentUserRole, c
             <CalendarIcon className="w-12 h-12 mb-4 text-slate-300" />
             <p className="font-semibold mb-1 text-slate-600">لا توجد مهام قادمة</p>
             <p className="text-xs text-slate-500 mb-5">أضف مهام جديدة بمواعيد لتظهر هنا</p>
-            <button onClick={onAddTask} className="px-5 py-2 bg-[#00629B] text-white text-sm font-bold rounded-xl hover:bg-[#005180] transition-colors flex items-center gap-2">
+            {(currentUserRole === 'admin' || currentUserRole === 'manager') && <button onClick={onAddTask} className="px-5 py-2 bg-[#00629B] text-white text-sm font-bold rounded-xl hover:bg-[#005180] transition-colors flex items-center gap-2">
               <Plus className="w-4 h-4" />
               إضافة مهمة للأجندة
-            </button>
+            </button>}
           </div>
         ) : (
           upcomingTasks.map(task => {
             const isPast = new Date(task.deadline!) < new Date(new Date().setHours(0,0,0,0));
             const isToday = task.deadline === new Date().toISOString().split('T')[0];
-            const isAssignedToMe = (task.owners || []).includes(currentUserName) || task.owner === currentUserName;
-            const canEdit = currentUserRole === 'admin' || currentUserRole === 'leader' || isAssignedToMe;
+            const canEdit = currentUserRole === 'admin' || currentUserRole === 'manager';
             return (
               <div key={task.id} onClick={() => onEditTask(task, canEdit ? false : true)} className={clsx("flex items-start gap-4 p-4 rounded-xl border cursor-pointer hover:shadow-md transition-all", isPast ? "bg-red-50/30 border-red-100" : isToday ? "bg-blue-50/50 border-blue-200" : "bg-white border-slate-200")}>
                 <div className="flex flex-col items-center justify-center min-w-[60px]">
@@ -298,142 +298,35 @@ const AgendaView = ({ tasks, projects, onEditTask, onAddTask, currentUserRole, c
   );
 };
 
-const CalendarView = ({ tasks, projects, departments, onEditTask, onAddTask }: { tasks: Task[], projects: any[], departments: any[], onEditTask: (t: Task, isDetails?: boolean) => void, onAddTask: (date: string) => void }) => {
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const firstDay = new Date(year, month, 1).getDay();
-
-  const days = Array.from({ length: 42 }, (_, i) => {
-    const dayNumber = i - firstDay + 1;
-    if (dayNumber > 0 && dayNumber <= daysInMonth) {
-      return new Date(year, month, dayNumber);
-    }
-    return null;
-  });
-
-  const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
-  const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
-
-  const getItemsForDate = (date: Date) => {
-    const dateString = date.toISOString().split('T')[0];
-    const dayTasks = tasks.filter(t => t.deadline === dateString);
-    const dayProjects = projects.filter(p => p.deadline === dateString && !p.isArchived);
-    return { tasks: dayTasks, projects: dayProjects };
-  };
-
-  const monthNames = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-  const dayNames = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col min-h-[500px]">
-      <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50/50" dir="rtl">
-        <h2 className="text-xl font-bold text-slate-800">
-          {monthNames[month]} {year}
-        </h2>
-        <div className="flex items-center gap-2">
-          <button onClick={nextMonth} className="p-2 text-slate-500 hover:text-[#00629B] hover:bg-slate-100 rounded-lg transition-colors">
-            <ArrowRight className="w-5 h-5" />
-          </button>
-          <button onClick={() => setCurrentDate(new Date())} className="px-3 py-1.5 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-md hover:bg-slate-50">
-            اليوم
-          </button>
-          <button onClick={prevMonth} className="p-2 text-slate-500 hover:text-[#00629B] hover:bg-slate-100 rounded-lg transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-      <div className="w-full overflow-x-auto overflow-y-hidden custom-scrollbar">
-        <div className="min-w-[800px] flex flex-col h-full">
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50" dir="rtl">
-            {dayNames.map(day => (
-              <div key={day} className="py-3 text-center text-sm font-bold text-slate-600">
-                {day}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 flex-1 auto-rows-fr" dir="rtl">
-            {days.map((date, i) => {
-              if (!date) return <div key={i} className="border-b border-l border-slate-100 bg-slate-50/30 min-h-[100px]"></div>;
-              
-              const isToday = new Date().toDateString() === date.toDateString();
-              const { tasks: dayTasks, projects: dayProjects } = getItemsForDate(date);
-              
-              return (
-                <div key={i} className={clsx("border-b border-l border-slate-100 p-2 min-h-[100px] flex flex-col gap-1 hover:bg-slate-50 transition-colors group", isToday && "bg-blue-50/30")}>
-                  <div className="flex justify-between items-start mb-1">
-                    <span className={clsx("text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full", isToday ? "bg-[#00629B] text-white" : "text-slate-700")}>
-                      {date.getDate()}
-                    </span>
-                    <button onClick={(e) => { e.stopPropagation(); onAddTask(date.toISOString().split('T')[0]); }} className="text-slate-400 hover:text-[#00629B] p-1 rounded hover:bg-slate-100 transition-colors" title="إضافة مهمة لهذا اليوم">
-                      <Plus className="w-3 h-3" />
-                    </button>
-                  </div>
-                  <div className="flex flex-col gap-1 overflow-y-auto custom-scrollbar flex-1 max-h-[120px]">
-                    {dayProjects.map(p => (
-                      <Link key={p.id} href={`/projects/details?id=${p.id}`} className="text-[10px] p-1.5 rounded bg-purple-50 text-purple-700 border border-purple-100 font-semibold truncate hover:bg-purple-100" title={p.title}>
-                        📁 {p.title}
-                      </Link>
-                    ))}
-                    {dayTasks.map(t => {
-                      const deptId = t.departmentIds?.[0];
-                      const dept = deptId ? departments.find(d => d.id === deptId) : null;
-                      return (
-                        <div key={t.id} onClick={() => onEditTask(t, true)} className="p-1.5 rounded bg-blue-50/50 border border-blue-100 cursor-pointer hover:bg-blue-100 transition-colors flex flex-col gap-1 w-full" title={t.title}>
-                          <span className="text-[10px] text-blue-800 font-bold leading-tight line-clamp-2 break-words">✅ {t.title}</span>
-                          <div className="flex flex-wrap gap-1">
-                            {dept && (
-                              <span 
-                                className="w-auto max-w-full inline-flex text-[8px] font-bold px-1.5 py-0.5 rounded truncate"
-                                style={{ 
-                                  backgroundColor: dept?.color === 'blue' ? '#dbeafe' : dept?.color === 'green' ? '#dcfce7' : dept?.color === 'orange' ? '#ffedd5' : dept?.color === 'red' ? '#fee2e2' : dept?.color === 'pink' ? '#fce7f3' : dept?.color === 'teal' ? '#ccfbf1' : '#f3e8ff',
-                                  color: dept?.color === 'blue' ? '#1e40af' : dept?.color === 'green' ? '#166534' : dept?.color === 'orange' ? '#9a3412' : dept?.color === 'red' ? '#991b1b' : dept?.color === 'pink' ? '#9d174d' : dept?.color === 'teal' ? '#115e59' : '#6b21a8'
-                                }}
-                              >
-                                {dept.name}
-                              </span>
-                            )}
-                            {t.projectId && (
-                              <span className="w-auto max-w-full inline-flex text-[8px] font-bold bg-slate-200 px-1.5 py-0.5 rounded text-slate-700 truncate">
-                                📁 {projects?.find(p => p.id === t.projectId || p.title === t.projectId)?.title || 'مشروع'}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default function TasksPage() {
-  const { tasks, addTask, updateTask, deleteTask, updateTaskStatus } = useTasks();
+function TasksContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const linkedTaskId = searchParams.get('task');
+  const { tasks, loading, error, addTask, updateTask, updateTaskStatus } = useTasks();
   const { users } = useUsers();
   const { departments } = useDepartments();
-  const { projects } = useProjects();
+  const { projects, addProject } = useProjects();
   const { user, profile } = useAuth();
 
-  if (!profile || profile.role === 'user') {
-    return <PendingApproval />;
-  }
-  
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<any>(null);
-  const [detailsTask, setDetailsTask] = useState<any>(null);
-  const [deletingTask, setDeletingTask] = useState<any>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [detailsTask, setDetailsTask] = useState<Task | null>(null);
+  const [deletingTask, setDeletingTask] = useState<Task | null>(null);
   const [selectedOwner, setSelectedOwner] = useState<string>('all');
+  const [search, setSearch] = useState('');
+  const [onlyMine, setOnlyMine] = useState(false);
   const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'board' | 'list' | 'calendar' | 'agenda'>('board');
-  const [showCalendarBanner, setShowCalendarBanner] = useState(false);
+  const [viewMode, setViewMode] = useState<'board' | 'list' | 'agenda'>('board');
+
+  const linkedTask = tasks.find(task => task.id === linkedTaskId);
+  const visibleLinkedTask = linkedTask && (canManage(profile) || isAssignedTo(linkedTask, profile?.name) ||
+    (linkedTask.departmentIds || []).some(id => departments.some(d => d.id === id && (profile?.areas || [profile?.area]).includes(d.name))))
+    ? linkedTask : undefined;
+  const selectedTask = detailsTask ? tasks.find(task => task.id === detailsTask.id) : visibleLinkedTask;
+  const closeTaskDetails = () => {
+    setDetailsTask(null);
+    if (linkedTaskId) router.replace('/tasks', { scroll: false });
+  };
 
   const handleEditTask = (task: Task, isDetails = false) => {
     if (isDetails) {
@@ -443,49 +336,66 @@ export default function TasksPage() {
     }
   };
 
-  useEffect(() => {
-    const hasSeenCalendarBanner = localStorage.getItem('hasSeenCalendarBanner');
-    if (!hasSeenCalendarBanner) {
-      setShowCalendarBanner(true);
-    }
-  }, []);
-
-  const dismissBanner = () => {
-    setShowCalendarBanner(false);
-    localStorage.setItem('hasSeenCalendarBanner', 'true');
-  };
-
   const filteredTasks = useMemo(() => {
     let result = tasks.filter(t => !t.isArchived);
-    
+
     // Regular members can only see tasks related to their departments or assigned to them
     if (profile?.role === 'member') {
       const userDepts = profile?.areas || (profile?.area ? [profile.area] : []);
       const userDeptIds = departments.filter(d => userDepts.includes(d.name)).map(d => d.id);
-      
-      result = result.filter(t => 
-        (t.departmentIds || []).some(d => userDeptIds.includes(d)) || 
-        (t.departmentIds || []).some(d => userDepts.includes(d)) || 
+
+      result = result.filter(t =>
+        (t.departmentIds || []).some(d => userDeptIds.includes(d)) ||
+        (t.departmentIds || []).some(d => userDepts.includes(d)) ||
         (t.owners || []).includes(profile.name) ||
         t.owner === profile.name
       );
     }
-    
+
     if (selectedOwner !== 'all') {
       result = result.filter(t => (t.owners || []).includes(selectedOwner) || t.owner === selectedOwner);
     }
     if (selectedDepartment !== 'all') {
       result = result.filter(t => (t.departmentIds || []).includes(selectedDepartment));
     }
+    if (onlyMine) result = result.filter(task => isAssignedTo(task, profile?.name));
+    const term = search.trim().toLocaleLowerCase();
+    if (term) result = result.filter(task => [task.title, task.description, task.owner, ...(task.owners || [])]
+      .some(value => value?.toLocaleLowerCase().includes(term)));
     return result;
-  }, [tasks, selectedOwner, selectedDepartment, profile]);
+  }, [tasks, selectedOwner, selectedDepartment, profile, departments, search, onlyMine]);
 
-  const handleSave = async (data: any) => {
+  const handleSave = async (data: Omit<Task, 'id' | 'createdAt'>) => {
+    let finalProjectId = data.projectId;
+
+    // Auto-create a new project if the user typed a new project name in the "Other" option
+    if (data.projectId && !projects.some(p => p.id === data.projectId || p.title === data.projectId)) {
+      try {
+        finalProjectId = await addProject({
+          title: data.projectId,
+          description: 'تم إنشاء هذا المشروع تلقائياً من خلال لوحة المهام.',
+          goalIds: [],
+          owners: data.owners || [],
+          departmentIds: data.departmentIds || [],
+          deadline: data.deadline || '',
+          progress: 0,
+          status: 'yellow',
+          category: 'أخرى',
+          target: '',
+          createdByEmail: user?.email || '',
+          createdByName: profile?.name || user?.displayName || 'Unknown',
+        });
+        toast.success(`تم إنشاء مشروع جديد: ${data.projectId}`);
+      } catch (err) {
+        console.error("Failed to auto-create project", err);
+      }
+    }
+
     if (editingTask) {
-      await updateTask(editingTask.id, data);
+      await updateTask(editingTask.id, canManage(profile) ? { ...data, projectId: finalProjectId } : { status: data.status });
       toast.success('تم تحديث المهمة بنجاح');
     } else {
-      await addTask(data);
+      await addTask({ ...data, projectId: finalProjectId });
       toast.success('تم إضافة المهمة بنجاح');
     }
     setIsModalOpen(false);
@@ -500,40 +410,45 @@ export default function TasksPage() {
     }
   };
 
+  if (!profile || profile.role === 'user') return <PendingApproval />;
+  if (loading) return <div className="ui-surface p-6" role="status"><h1 className="ui-title mb-3">Tasks Board</h1><p className="ui-description">جاري تحميل المهام...</p></div>;
+  if (error) return <div className="ui-surface p-6" role="alert"><h1 className="ui-title mb-3">Tasks Board</h1><p className="ui-description mb-4">{error}</p><button type="button" onClick={() => window.location.reload()} className="ui-button ui-button-secondary">إعادة المحاولة</button></div>;
+
+
   return (
-    <div className="flex flex-col h-full bg-slate-50/50">
-      <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="flex flex-col h-full">
+      <div className="ui-page-header mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-1">Tasks Board</h1>
-          <p className="text-slate-500 text-sm">إدارة المهام وتتبع الإنجاز</p>
+          <h1 className="ui-title mb-1">Tasks Board</h1>
+          <p className="ui-description">إدارة المهام وتتبع الإنجاز</p>
         </div>
 
         <div className="flex flex-col md:flex-row gap-3">
-          <div className="flex items-center gap-1 bg-white rounded-xl p-1 border border-slate-200">
-            <button 
-              onClick={() => setViewMode('board')} 
-              className={clsx("flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors", viewMode === 'board' ? 'bg-[#00629B] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50')}
+          <div className="flex flex-wrap items-center gap-1 bg-white rounded-xl p-1 border border-slate-200">
+            <button
+              aria-pressed={viewMode === 'board'} onClick={() => setViewMode('board')}
+              className={clsx("min-h-[44px] flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors", viewMode === 'board' ? 'bg-[#00629B] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50')}
             >
               <LayoutGrid className="w-4 h-4" />
               اللوحة
             </button>
-            <button 
-              onClick={() => setViewMode('list')} 
-              className={clsx("flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors", viewMode === 'list' ? 'bg-[#00629B] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50')}
+            <button
+              aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}
+              className={clsx("min-h-[44px] flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors", viewMode === 'list' ? 'bg-[#00629B] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50')}
             >
               <List className="w-4 h-4" />
               قائمة
             </button>
-            <button 
-              onClick={() => setViewMode('calendar')} 
-              className={clsx("flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors", viewMode === 'calendar' ? 'bg-[#00629B] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50')}
+            <Link
+              href="/calendar"
+              className="min-h-[44px] flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors text-slate-600 hover:bg-slate-50"
             >
               <CalendarIcon className="w-4 h-4" />
-              تقويم
-            </button>
-            <button 
-              onClick={() => setViewMode('agenda')} 
-              className={clsx("flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors", viewMode === 'agenda' ? 'bg-[#00629B] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50')}
+              التقويم الموحد
+            </Link>
+            <button
+              aria-pressed={viewMode === 'agenda'} onClick={() => setViewMode('agenda')}
+              className={clsx("min-h-[44px] flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors", viewMode === 'agenda' ? 'bg-[#00629B] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50')}
             >
               <ListTodo className="w-4 h-4" />
               أجندة
@@ -542,28 +457,15 @@ export default function TasksPage() {
         </div>
       </div>
 
-      {showCalendarBanner && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 flex items-start justify-between">
-          <div className="flex items-start gap-3">
-            <div className="bg-white p-2 rounded-lg shadow-sm shrink-0">
-              <CalendarIcon className="w-5 h-5 text-[#00629B]" />
-            </div>
-            <div>
-              <h3 className="font-bold text-[#00629B] mb-1">عرض جديد للمهام!</h3>
-              <p className="text-sm text-blue-800">يمكنك الآن استعراض المهام عبر التقويم للتركيز على المواعيد النهائية والتسليمات.</p>
-            </div>
-          </div>
-          <button onClick={dismissBanner} className="text-blue-400 hover:text-[#00629B] font-bold text-sm bg-white/50 hover:bg-white px-3 py-1 rounded transition-colors">
-            حسناً، شكراً
-          </button>
-        </div>
-      )}
-
-      <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div className="relative flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
+      <div className="ui-toolbar mb-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+          <label className="ui-search flex-1 min-w-[180px]" aria-label="البحث في المهام">
+            <Search aria-hidden="true" className="w-4 h-4 text-slate-500 shrink-0" />
+            <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="ابحث عن مهمة أو مسؤول..." />
+          </label>
+          <div className="relative flex min-h-[44px] items-center bg-white border border-slate-200 rounded-lg px-3 py-2">
             <Filter className="w-4 h-4 text-slate-400 mr-2" />
-            <select 
+            <select aria-label="تصفية حسب المسؤول"
               value={selectedOwner}
               onChange={(e) => setSelectedOwner(e.target.value)}
               className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 outline-none w-28 md:w-40"
@@ -574,10 +476,10 @@ export default function TasksPage() {
               ))}
             </select>
           </div>
-          
-          <div className="relative flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm">
+
+          <div className="relative flex min-h-[44px] items-center bg-white border border-slate-200 rounded-lg px-3 py-2">
             <Filter className="w-4 h-4 text-slate-400 mr-2" />
-            <select 
+            <select aria-label="تصفية حسب القسم"
               value={selectedDepartment}
               onChange={(e) => setSelectedDepartment(e.target.value)}
               className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 outline-none w-28 md:w-40"
@@ -590,11 +492,19 @@ export default function TasksPage() {
           </div>
         </div>
         {profile?.role !== 'member' && (
-          <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center gap-2 bg-[#00629B] text-white px-4 py-2 min-h-[44px] rounded-xl font-medium hover:bg-[#005180] transition-colors shadow-sm">
+          <button onClick={() => setIsModalOpen(true)} className="ui-button ui-button-primary shrink-0">
             <Plus className="w-4 h-4" />
             Add Task
           </button>
         )}
+      </div>
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3" dir="rtl">
+        <div className="flex items-center gap-2">
+          <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(!onlyMine)} className={`ui-button ${onlyMine ? 'ui-button-primary' : 'ui-button-secondary'}`}><User className="w-4 h-4" />مهامي</button>
+          {(search || onlyMine || selectedOwner !== 'all' || selectedDepartment !== 'all') && <button type="button" onClick={() => { setSearch(''); setOnlyMine(false); setSelectedOwner('all'); setSelectedDepartment('all'); }} className="ui-button text-slate-600"><X className="w-4 h-4" />مسح الفلاتر</button>}
+        </div>
+        <p role="status" className="ui-description">{filteredTasks.length} مهمة معروضة</p>
       </div>
 
       {viewMode === 'board' && (
@@ -608,7 +518,7 @@ export default function TasksPage() {
                   {filteredTasks.filter(t => t.status === status.name).length}
                 </span>
               </div>
-              
+
               <div className="flex-1 pr-1 space-y-3 custom-scrollbar">
                 {filteredTasks
                   .filter(t => t.status === status.name)
@@ -625,24 +535,20 @@ export default function TasksPage() {
           ))}
         </div>
       )}
-      
+
       {viewMode === 'list' && (
         <TaskListView tasks={filteredTasks} departments={departments} projects={projects} onEdit={handleEditTask} onDelete={setDeletingTask} currentUserRole={profile?.role || 'user'} currentUserName={profile?.name || ''} />
-      )}
-
-      {viewMode === 'calendar' && (
-        <CalendarView tasks={filteredTasks} projects={projects} departments={departments} onEditTask={handleEditTask} onAddTask={(date) => { setEditingTask({ deadline: date } as Task); setIsModalOpen(true); }} />
       )}
 
       {viewMode === 'agenda' && (
         <AgendaView tasks={filteredTasks} projects={projects} onEditTask={handleEditTask} onAddTask={() => setIsModalOpen(true)} currentUserRole={profile?.role || 'user'} currentUserName={profile?.name || ''} />
       )}
 
-      {detailsTask && (
-        <TaskDetailsModal 
+      {selectedTask && (
+        <TaskDetailsModal
           isOpen={true}
-          onClose={() => setDetailsTask(null)}
-          task={detailsTask}
+          onClose={closeTaskDetails}
+          task={selectedTask}
           users={users}
           departments={departments}
           projects={projects}
@@ -653,17 +559,17 @@ export default function TasksPage() {
       )}
 
       {(isModalOpen || editingTask) && (
-        <AddTaskModal 
-          isOpen={true} 
-          onClose={() => { setIsModalOpen(false); setEditingTask(null); }} 
-          onSubmit={handleSave} 
-          initialData={editingTask}
+        <AddTaskModal
+          isOpen={true}
+          onClose={() => { setIsModalOpen(false); setEditingTask(null); }}
+          onSubmit={handleSave}
+          initialData={editingTask || undefined}
           onDelete={editingTask ? () => { setDeletingTask(editingTask); setIsModalOpen(false); setEditingTask(null); } : undefined}
         />
       )}
 
       {deletingTask && (
-        <ConfirmArchiveModal 
+        <ConfirmArchiveModal
           isOpen={true}
           onClose={() => setDeletingTask(null)}
           onConfirm={handleDelete}
@@ -672,4 +578,8 @@ export default function TasksPage() {
       )}
     </div>
   );
+}
+
+export default function TasksPage() {
+  return <Suspense fallback={<p role="status">جاري التحميل...</p>}><TasksContent /></Suspense>;
 }

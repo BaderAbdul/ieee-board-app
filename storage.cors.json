@@ -1,0 +1,15 @@
+[
+  {
+    "origin": [
+      "https://ieeequ.web.app",
+      "https://ieeequ.firebaseapp.com",
+      "https://ieee-managment-q.web.app",
+      "https://ieee-managment-q.firebaseapp.com",
+      "http://localhost:3000",
+      "http://127.0.0.1:3000"
+    ],
+    "method": ["GET"],
+    "responseHeader": ["Content-Type", "Content-Disposition"],
+    "maxAgeSeconds": 3600
+  }
+]

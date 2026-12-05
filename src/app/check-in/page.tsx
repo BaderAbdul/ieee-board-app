@@ -1,8 +1,10 @@
 'use client';
 
+import type { Checkin } from '@/lib/hooks';
+
 import { useState } from 'react';
 import { MessageSquare, Send, CheckCircle2, ArrowRight, ShieldAlert, Users, Edit, Trash2, X } from 'lucide-react';
-import { useCheckins, useUsers } from '@/lib/hooks';
+import { useCheckins } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { ConfirmDeleteModal } from '@/components/Modals';
 import { PendingApproval } from '@/components/PendingApproval';
@@ -11,19 +13,19 @@ import toast from 'react-hot-toast';
 export default function CheckInPage() {
   const { checkins, addCheckin, updateCheckin, deleteCheckin } = useCheckins();
   const { user, profile } = useAuth();
-  
-  if (profile?.role === 'user') {
-    return <PendingApproval />;
-  }
-  
+
   const [q1, setQ1] = useState('');
   const [q2, setQ2] = useState('');
   const [q3, setQ3] = useState('');
   const [q4, setQ4] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   const [editingCheckinId, setEditingCheckinId] = useState<string | null>(null);
-  const [deletingCheckin, setDeletingCheckin] = useState<any>(null);
+  const [deletingCheckin, setDeletingCheckin] = useState<Checkin | null>(null);
+
+  if (profile?.role === 'user') {
+    return <PendingApproval />;
+  }
 
   const resetForm = () => {
     setQ1('');
@@ -33,7 +35,7 @@ export default function CheckInPage() {
     setEditingCheckinId(null);
   };
 
-  const handleEditClick = (checkin: any) => {
+  const handleEditClick = (checkin: Checkin) => {
     setQ1(checkin.achieved);
     setQ2(checkin.workingOn);
     setQ3(checkin.blockers || '');
@@ -52,7 +54,7 @@ export default function CheckInPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!q1 || !q2) return;
-    
+
     setIsSubmitting(true);
     try {
       if (editingCheckinId) {
@@ -87,7 +89,7 @@ export default function CheckInPage() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-32">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="text-start">
-          <h1 className="text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
+          <h1 className="ui-title text-3xl font-bold text-slate-900 mb-2 flex items-center gap-3">
             <MessageSquare className="w-8 h-8 text-[#00629B]" />
             Weekly Check-in
           </h1>
@@ -96,11 +98,11 @@ export default function CheckInPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
+
         {/* Form Section */}
         <div className="glass-card p-6 md:p-8 border-[#00629B]/10 shadow-lg shadow-blue-900/5 relative overflow-hidden h-fit">
           <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-blue-50 to-blue-100/50 rounded-full blur-3xl -z-10 translate-x-1/3 -translate-y-1/3 pointer-events-none"></div>
-          
+
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-bold text-slate-900">
               {editingCheckinId ? 'Edit Your Update' : 'Your Update'}
@@ -111,14 +113,14 @@ export default function CheckInPage() {
               </button>
             )}
           </div>
-          
+
           <form className="space-y-6" dir="rtl" onSubmit={handleSubmit}>
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
                 <CheckCircle2 className="w-4 h-4 text-green-500" />
                 1. ما أهم شيء أنجزته؟
               </label>
-              <textarea 
+              <textarea
                 className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#00629B]/20 focus:border-[#00629B] transition-all resize-none shadow-sm"
                 rows={2}
                 placeholder="إجابة قصيرة ومباشرة..."
@@ -133,7 +135,7 @@ export default function CheckInPage() {
                 <ArrowRight className="w-4 h-4 text-blue-500" />
                 2. ما أهم شيء سأعمل عليه؟
               </label>
-              <textarea 
+              <textarea
                 className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#00629B]/20 focus:border-[#00629B] transition-all resize-none shadow-sm"
                 rows={2}
                 placeholder="إجابة قصيرة ومباشرة..."
@@ -148,7 +150,7 @@ export default function CheckInPage() {
                 <ShieldAlert className="w-4 h-4 text-red-500" />
                 3. هل يوجد شيء يوقفني؟ (Blockers)
               </label>
-              <textarea 
+              <textarea
                 className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#00629B]/20 focus:border-[#00629B] transition-all resize-none shadow-sm"
                 rows={2}
                 placeholder="لا شيء، أو حدد المشكلة..."
@@ -162,7 +164,7 @@ export default function CheckInPage() {
                 <Users className="w-4 h-4 text-yellow-500" />
                 4. ما الذي أحتاجه من الفريق؟
               </label>
-              <textarea 
+              <textarea
                 className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#00629B]/20 focus:border-[#00629B] transition-all resize-none shadow-sm"
                 rows={2}
                 placeholder="من قسم X أحتاج Y..."
@@ -181,12 +183,10 @@ export default function CheckInPage() {
         {/* Team Updates Section */}
         <div className="space-y-6">
           <h2 className="text-xl font-bold text-slate-900">Recent Team Updates</h2>
-          
+
           <div className="space-y-4">
             {checkins.map((checkin) => (
               <div key={checkin.id} className="glass-card p-5 border-l-4 border-l-[#00629B] group relative">
-                
-
 
                 <div className="flex justify-between items-start mb-4">
                   <div className="flex items-center gap-3">
@@ -200,17 +200,30 @@ export default function CheckInPage() {
                       </p>
                     </div>
                   </div>
-                  
-                  <div className="flex items-center gap-1 bg-slate-50 p-1 rounded border border-slate-100 shadow-sm shrink-0">
-                    <button onClick={() => handleEditClick(checkin)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-200 rounded transition-colors" title="تعديل">
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => setDeletingCheckin(checkin)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-100 rounded transition-colors" title="حذف">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+
+                  {(() => {
+                    const isOwner = checkin.userEmail === user?.email;
+                    const isAdmin = profile?.role === 'admin' || profile?.role === 'manager' || profile?.position?.includes('رئيس') || profile?.position?.includes('نائب');
+
+                    if (!isOwner && !isAdmin) return null;
+
+                    return (
+                      <div className="flex items-center gap-1 bg-slate-50 p-1 rounded border border-slate-100 shadow-sm shrink-0">
+                        {isOwner && (
+                          <button onClick={() => handleEditClick(checkin)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-[#00629B] hover:bg-slate-200 rounded transition-colors" title="تعديل">
+                            <Edit className="w-4 h-4" />
+                          </button>
+                        )}
+                        {(isOwner || isAdmin) && (
+                          <button onClick={() => setDeletingCheckin(checkin)} className="p-1.5 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-100 rounded transition-colors" title="حذف">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
-                
+
                 <div className="space-y-3 text-sm" dir="rtl">
                   <div>
                     <span className="font-bold text-green-600 text-xs ml-1">أنجزت:</span>

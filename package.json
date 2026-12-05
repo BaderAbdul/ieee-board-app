@@ -6,14 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node tests/navigation.test.mjs && node tests/hooks.test.mjs && node tests/event-evaluation.test.mjs && node tests/theme.test.mjs",
+    "test:rules": "node --test tests/firestore.rules.test.mjs"
   },
   "dependencies": {
-    "@fullcalendar/daygrid": "^6.1.21",
-    "@fullcalendar/interaction": "^6.1.21",
-    "@fullcalendar/list": "^6.1.21",
-    "@fullcalendar/react": "^7.1.0",
-    "@fullcalendar/timegrid": "^6.1.21",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "firebase": "^12.18.0",
